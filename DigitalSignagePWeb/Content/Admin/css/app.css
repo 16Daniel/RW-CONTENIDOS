@@ -8352,3 +8352,7 @@ body.app.auth-page .login-checkbox input[type=checkbox]:focus-visible {
         background-position: -200% 0;
     }
 }
+
+.alert-danger {
+    font-size:12px;
+}

@@ -5,6 +5,7 @@ using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace DigitalSignagePWeb.Models
@@ -95,6 +96,21 @@ namespace DigitalSignagePWeb.Models
         
         // SP para confirmar la versión de configuración aplicada por el Player.        
         public string GCConfirmarConfiguracionPlayer { get { return "EXEC SpOpMxDS_ConfirmarConfiguracionPlayer @id_player, @version_aplicada"; } }
+
+        #endregion
+
+        #region Biblioteca Multimedia
+        // SP para obtener carpetas y archivos de una ubicación del explorador multimedia.
+        public string GCBibliotecaListarContenido { get { return "EXEC SpOpMxDS_Biblioteca_ListarContenido @id_carpeta"; } }
+
+        // SP para la ruta lógica completa de una carpeta y los niveles necesarios para construir su navegación en la plataforma
+        public string GCBibliotecaObtenerRutaCarpeta { get { return "EXEC SpOpMxDS_Biblioteca_ObtenerRutaCarpeta @id_carpeta"; } }
+
+        // SP para crear carpetas y subcarpetas en la Biblioteca Multimedia.
+        public string GCBibliotecaCrearCarpetas { get { return "EXEC SpOpMxDS_Biblioteca_CrearCarpetas @nombre, @id_carpeta_padre, @id_usuario"; } }
+
+        // SP para renombrar carpetas y subcarpetas conservando su ubicación y relaciones.
+        public string GCBibliotecaRenombrarCarpetas { get { return "EXEC SpOpMxDS_Biblioteca_RenombrarCarpetas @id_carpeta, @nombre, @id_usuario"; } }
 
         #endregion
 

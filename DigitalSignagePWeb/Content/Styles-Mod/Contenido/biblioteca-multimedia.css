@@ -1,0 +1,648 @@
+﻿/* Biblioteca Multimedia · estilos aislados del módulo */
+body.app #biblioteca-multimedia .biblioteca-panel {
+    padding: 0;
+    overflow: visible;
+    background: #fff;
+    border: 1px solid #e8eaee;
+    border-radius: 14px;
+}
+
+body.app #biblioteca-multimedia .biblioteca-toolbar {
+    padding: 16px 20px;
+    border-bottom: 1px solid #edf0f2;
+}
+
+body.app #biblioteca-multimedia .biblioteca-tool {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 12px;
+    border: 0;
+    background: transparent;
+    border-radius: 8px;
+    color: #343943;
+    font-size: 13px;
+    transition: background .18s ease, transform .18s ease;
+}
+
+    body.app #biblioteca-multimedia .biblioteca-tool:hover {
+        background: #f5f6f8;
+        transform: translateY(-1px);
+    }
+
+    body.app #biblioteca-multimedia .biblioteca-tool:focus-visible, body.app #biblioteca-multimedia .biblioteca-item:focus-visible {
+        outline: 2px solid #e6aa25;
+        outline-offset: 2px;
+    }
+
+body.app #biblioteca-multimedia .biblioteca-tool-icon {
+    width: 36px;
+    justify-content: center;
+}
+
+body.app #biblioteca-multimedia .biblioteca-tool-divider {
+    width: 1px;
+    height: 23px;
+    background: #e8e9eb;
+    margin: 0 3px;
+}
+
+body.app #biblioteca-multimedia .biblioteca-toolbar-label, body.app #biblioteca-multimedia .biblioteca-count {
+    color: #808793;
+    font-size: 12px;
+}
+
+body.app #biblioteca-multimedia .biblioteca-view-switch {
+    display: flex;
+    padding: 3px;
+    border: 1px solid #e9ebef;
+    border-radius: 9px;
+    background: #f7f8fa;
+}
+
+    body.app #biblioteca-multimedia .biblioteca-view-switch button {
+        border: 0;
+        background: transparent;
+        color: #87909c;
+        border-radius: 6px;
+        width: 34px;
+        height: 30px;
+        transition: all .18s ease;
+    }
+
+        body.app #biblioteca-multimedia .biblioteca-view-switch button.active {
+            background: #fff;
+            color: #bc8300;
+            box-shadow: 0 1px 5px #00000012;
+        }
+
+body.app #biblioteca-multimedia .biblioteca-search-row {
+    padding: 18px 20px;
+}
+
+body.app #biblioteca-multimedia .biblioteca-search-box {
+    position: relative;
+}
+
+    body.app #biblioteca-multimedia .biblioteca-search-box > i {
+        position: absolute;
+        left: 15px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #9299a4;
+    }
+
+    body.app #biblioteca-multimedia .biblioteca-search-box .form-control {
+        padding-left: 41px;
+    }
+
+body.app #biblioteca-multimedia .biblioteca-search-row .form-control, body.app #biblioteca-multimedia .biblioteca-search-row .form-select {
+    min-height: 42px;
+    border-color: #e5e8ed;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+body.app #biblioteca-multimedia .biblioteca-location {
+    padding: 0 20px 14px;
+    border-bottom: 1px solid #edf0f2;
+}
+
+body.app #biblioteca-multimedia #biblioteca-ruta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+body.app #biblioteca-multimedia .biblioteca-crumb {
+    background: transparent;
+    border: 0;
+    color: #626b77;
+    padding: 4px;
+    border-radius: 5px;
+    min-width: 0;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+    body.app #biblioteca-multimedia .biblioteca-crumb:hover {
+        background: #f5f6f8;
+        color: #242932;
+    }
+
+    body.app #biblioteca-multimedia .biblioteca-crumb.current {
+        color: #262a31;
+        font-weight: 600;
+    }
+
+body.app #biblioteca-multimedia .biblioteca-crumb-separator {
+    color: #afb5bd;
+    font-size: 11px;
+}
+
+body.app #biblioteca-multimedia .biblioteca-explorador {
+    position: relative;
+    min-height: 360px;
+    padding: 20px;
+}
+
+body.app #biblioteca-multimedia .biblioteca-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 14px;
+}
+
+body.app #biblioteca-multimedia .biblioteca-item {
+    position: relative;
+    text-align: center;
+    border: 1px solid #e9ecf0;
+    border-radius: 11px;
+    background: #fff;
+    padding: 20px 12px 15px;
+    min-height: 120px;
+    cursor: pointer;
+    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
+    animation: biblioteca-entrar 0.22s ease backwards;
+}
+
+    body.app #biblioteca-multimedia .biblioteca-item:hover {
+        z-index: 2;
+        transform: scale(1.05);
+        border-color: #e5c77d;
+        background: #fff;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+    }
+
+    body.app #biblioteca-multimedia .biblioteca-item.selected, body.app #biblioteca-multimedia .biblioteca-table tr.selected {
+        background: #fff8e7;
+        border-color: #e6ad31;
+    }
+
+body.app #biblioteca-multimedia .biblioteca-item-icon {
+    display: block;
+    width: fit-content;
+    margin: 0 auto 10px auto;
+    font-size: 42px;
+    line-height: 1;
+    color: #e4ad38;
+}
+
+    body.app #biblioteca-multimedia .biblioteca-item-icon.video {
+        color: #8e9caf;
+    }
+
+    body.app #biblioteca-multimedia .biblioteca-item-icon.imagen {
+        color: #79a9a3;
+    }
+
+    body.app #biblioteca-multimedia .biblioteca-item-icon.audio {
+        color: #a18fba;
+    }
+
+body.app #biblioteca-multimedia .biblioteca-item-name {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: #353b45;
+    overflow-wrap: anywhere;
+}
+
+body.app #biblioteca-multimedia .biblioteca-item-meta {
+    display: block;
+    font-size: 11px;
+    color: #9aa1ac;
+    margin-top: 5px;
+}
+
+body.app #biblioteca-multimedia .biblioteca-table {
+    font-size: 13px;
+}
+
+    body.app #biblioteca-multimedia .biblioteca-table thead th {
+        background: #fafbfc;
+        color: #7b8490;
+        font-weight: 600;
+        border-bottom-color: #e9ecf0;
+        white-space: nowrap;
+    }
+
+    body.app #biblioteca-multimedia .biblioteca-table tbody tr {
+        cursor: pointer;
+        transition: background .18s ease;
+        animation: biblioteca-entrar .2s ease both;
+    }
+
+    body.app #biblioteca-multimedia .biblioteca-table td {
+        border-color: #f0f1f3;
+        color: #555d68;
+    }
+
+body.app #biblioteca-multimedia .biblioteca-row-name {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 600;
+    color: #353b45;
+}
+
+    body.app #biblioteca-multimedia .biblioteca-row-name i {
+        font-size: 20px;
+        color: #e4ad38;
+    }
+
+        body.app #biblioteca-multimedia .biblioteca-row-name i.video {
+            color: #8e9caf;
+        }
+
+        body.app #biblioteca-multimedia .biblioteca-row-name i.imagen {
+            color: #79a9a3;
+        }
+
+        body.app #biblioteca-multimedia .biblioteca-row-name i.audio {
+            color: #a18fba;
+        }
+
+body.app #biblioteca-multimedia .biblioteca-row-action {
+    border: 0;
+    background: transparent;
+    border-radius: 5px;
+    padding: 5px 9px;
+}
+
+    body.app #biblioteca-multimedia .biblioteca-row-action:hover {
+        background: #f0f1f3;
+    }
+
+body.app #biblioteca-multimedia .biblioteca-footer {
+    border-top: 1px solid #edf0f2;
+    padding: 14px 20px;
+    font-size: 12px;
+    color: #818995;
+}
+
+body.app #biblioteca-multimedia #biblioteca-page-size {
+    width: 75px;
+    border-color: #e6e8ec;
+}
+
+body.app #biblioteca-multimedia .biblioteca-pagination {
+    display: flex;
+    gap: 5px;
+}
+
+    body.app #biblioteca-multimedia .biblioteca-pagination button {
+        min-width: 31px;
+        height: 31px;
+        border: 1px solid #e7e9ec;
+        background: #fff;
+        border-radius: 7px;
+        color: #5d6671;
+    }
+
+        body.app #biblioteca-multimedia .biblioteca-pagination button:hover:not(:disabled) {
+            background: #f7f8fa;
+        }
+
+        body.app #biblioteca-multimedia .biblioteca-pagination button.active {
+            background: #eeb333;
+            border-color: #eeb333;
+            color: #2c2c2c;
+            font-weight: 700;
+        }
+
+        body.app #biblioteca-multimedia .biblioteca-pagination button:disabled {
+            opacity: .4;
+            cursor: not-allowed;
+        }
+
+body.app #biblioteca-multimedia .biblioteca-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 220px;
+    padding: 30px 12px;
+    text-align: center;
+    color: #969daa;
+}
+
+    body.app #biblioteca-multimedia .biblioteca-empty i {
+        display: block;
+        font-size: 42px;
+        line-height: 1;
+        margin-bottom: 12px;
+        color: #d3d8df;
+    }
+
+body.app #biblioteca-multimedia .biblioteca-context-menu {
+    position: fixed;
+    z-index: 1100;
+    width: 220px;
+    background: #fff;
+    border: 1px solid #e7e9ed;
+    border-radius: 11px;
+    box-shadow: 0 12px 35px #00000020;
+    padding: 6px;
+    animation: biblioteca-menu .14s ease both;
+}
+
+    body.app #biblioteca-multimedia .biblioteca-context-menu button {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        text-align: left;
+        background: transparent;
+        border: 0;
+        border-radius: 6px;
+        padding: 10px;
+        font-size: 12px;
+        color: #424953;
+    }
+
+        body.app #biblioteca-multimedia .biblioteca-context-menu button:hover {
+            background: #f5f6f8;
+        }
+
+        body.app #biblioteca-multimedia .biblioteca-context-menu button.danger {
+            color: #b54c46;
+        }
+
+    body.app #biblioteca-multimedia .biblioteca-context-menu i {
+        width: 17px;
+        text-align: center;
+    }
+
+body.app #biblioteca-multimedia .biblioteca-drop {
+    position: absolute;
+    z-index: 5;
+    inset: 10px;
+    border: 2px dashed #dba02a;
+    border-radius: 12px;
+    background: #fff9e9ee;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    pointer-events: none;
+    color: #9d741f;
+    animation: biblioteca-menu .18s ease both;
+}
+
+    body.app #biblioteca-multimedia .biblioteca-drop:not(.d-none) {
+        display: flex;
+    }
+
+    body.app #biblioteca-multimedia .biblioteca-drop i {
+        font-size: 42px;
+    }
+
+
+/* Permitir desplazamiento horizontal en la vista de lista */
+body.app #biblioteca-multimedia #biblioteca-lista {
+    overflow-x: auto;
+}
+
+/* Mantener las columnas sin comprimir */
+body.app #biblioteca-multimedia .biblioteca-table {
+    min-width: 750px;
+}
+
+    /* Evitar saltos de línea dentro de las celdas */
+    body.app #biblioteca-multimedia .biblioteca-table th,
+    body.app #biblioteca-multimedia .biblioteca-table td {
+        white-space: nowrap;
+    }
+
+    /* Centrar todos los encabezados de la tabla */
+    body.app #biblioteca-multimedia .biblioteca-table thead th {
+        text-align: center;
+    }
+
+    /* Centrar el contenido de todas las columnas */
+    body.app #biblioteca-multimedia .biblioteca-table tbody td {
+        text-align: center;
+    }
+
+        /* Mantener nombres de archivos y carpetas a la izquierda */
+        body.app #biblioteca-multimedia .biblioteca-table tbody td:first-child {
+            text-align: left;
+        }
+
+    /* Filas de la Biblioteca Multimedia */
+    body.app #biblioteca-multimedia .biblioteca-table tbody tr {
+        cursor: pointer;
+    }
+
+        /* Fondo normal de cada fila */
+        body.app #biblioteca-multimedia .biblioteca-table tbody tr > td {
+            background-color: #f8f9fb;
+            box-shadow: none;
+            transition: background-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        /* Resaltar toda la fila al pasar el cursor */
+        body.app #biblioteca-multimedia .biblioteca-table tbody tr:hover > td {
+            background-color: #edf1f5;
+            box-shadow: inset 0 1px 0 #e2e7ed, inset 0 -1px 0 #e2e7ed;
+        }
+
+        /* Fila seleccionada */
+        body.app #biblioteca-multimedia .biblioteca-table tbody tr.selected > td {
+            background-color: #fff8e7;
+        }
+
+          
+        /* Permitir el indicador lateral en las filas */
+        body.app #biblioteca-multimedia .biblioteca-table tbody tr > td:first-child {
+            border-left: 4px solid transparent;
+        }
+
+        /* Línea amarilla al pasar el cursor */
+        body.app #biblioteca-multimedia .biblioteca-table tbody tr:hover > td:first-child {
+            border-left-color: #f5a900;
+        }
+
+        /* Mantener la línea amarilla cuando esté seleccionado */
+        body.app #biblioteca-multimedia .biblioteca-table tbody tr.selected > td:first-child {
+            border-left-color: #f5a900;
+        }
+
+/* Botón de acciones de archivos y carpetas */
+body.app #biblioteca-multimedia .biblioteca-row-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 33px;
+    height: 33px;
+    border: 1px solid #e0e5ed;
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: #536176;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+    /* Mismo hover amarillo de Monitoreo */
+    body.app #biblioteca-multimedia .biblioteca-row-action:hover {
+        background-color: #fff5d9;
+        border-color: #ffcc66;
+        color: #a66a00;
+    }
+
+        /* Vibración del icono al pasar el cursor */
+        body.app #biblioteca-multimedia .biblioteca-row-action:hover i {
+            animation: bibliotecaIconVibrate 0.12s linear 3;
+        }
+
+#nueva-carpeta-ubicacion,
+#renombrar-carpeta-ubicacion {
+    font-size: 13px;
+}
+
+/* Animación de vibración */
+@keyframes bibliotecaIconVibrate {
+    0%, 100% {
+        transform: translateX(0);
+    }
+
+    25% {
+        transform: translateX(-2px);
+    }
+
+    75% {
+        transform: translateX(2px);
+    }
+}
+
+/* Respetar las preferencias de accesibilidad */
+@media (prefers-reduced-motion: reduce) {
+    body.app #biblioteca-multimedia .biblioteca-row-action:hover i {
+        animation: none;
+    }
+}
+
+
+
+
+/* Barra compacta para dispositivos móviles */
+@media (max-width: 597px) {
+
+    body.app #biblioteca-multimedia .biblioteca-toolbar {
+        flex-wrap: nowrap;
+        gap: 6px !important;
+    }
+
+    body.app #biblioteca-multimedia .biblioteca-tool {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 32px;
+        padding: 8px;
+    }
+
+    body.app #biblioteca-multimedia .biblioteca-tool-divider {
+        display: none;
+    }
+
+    body.app #biblioteca-multimedia .biblioteca-view-switch {
+        flex-shrink: 0;
+    }
+}
+
+@keyframes biblioteca-entrar {
+    from {
+        opacity: 0;
+        transform: translateY(5px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes biblioteca-menu {
+    from {
+        opacity: 0;
+        transform: translateY(-5px) scale(.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@media (max-width: 575px) {
+    body.app #biblioteca-multimedia .biblioteca-toolbar, body.app #biblioteca-multimedia .biblioteca-search-row, body.app #biblioteca-multimedia .biblioteca-explorador {
+        padding: 13px;
+    }
+
+    body.app #biblioteca-multimedia .biblioteca-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+    }
+
+    body.app #biblioteca-multimedia .biblioteca-item {
+        padding: 15px 8px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.app #biblioteca-multimedia *, body.app #biblioteca-multimedia *::before, body.app #biblioteca-multimedia *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+/* Paginación vertical y centrada en dispositivos móviles */
+@media (max-width: 597px) {
+
+    /* Contenedor principal */
+    body.app #biblioteca-multimedia .biblioteca-footer {
+        display: flex;
+        flex-direction: column;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 12px !important;
+    }
+
+    /* Elementos por página */
+    body.app #biblioteca-multimedia .biblioteca-page-size {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+    }
+
+    /* Contenedor de información y paginación */
+    body.app #biblioteca-multimedia .biblioteca-page-navigation {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: nowrap !important;
+        gap: 10px !important;
+        width: 100%;
+    }
+
+    /* Texto: Mostrando 1–12 de 17 */
+    body.app #biblioteca-multimedia #biblioteca-pagination-info {
+        display: block;
+        text-align: center;
+        width: 100%;
+    }
+
+    /* Botones: < 1 2 > */
+    body.app #biblioteca-multimedia .biblioteca-pagination {
+        display: flex;
+        justify-content: center;
+        width: 100%;
+    }
+}

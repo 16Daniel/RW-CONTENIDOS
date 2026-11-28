@@ -1,0 +1,242 @@
+﻿@{
+    ViewBag.Title = "Biblioteca Multimedia";
+}
+
+<link rel="stylesheet" href="~/Content/Styles-Mod/Contenido/biblioteca-multimedia.css" />
+
+<main class="main-content main-content-admin-dispositivos" id="biblioteca-multimedia"
+      ObtenerContenidoBiblioteca="@Url.Action("ObtenerContenidoBiblioteca", "Contenido")"
+      ObtenerRutaCarpeta="@Url.Action("ObtenerRutaCarpeta", "Contenido")"
+      CrearCarpeta="@Url.Action("CrearCarpeta", "Contenido")"
+      RenombrarCarpeta="@Url.Action("RenombrarCarpeta", "Contenido")">
+    <div class="section__content section__content--p30">
+        <div class="container-fluid">
+            <div class="page-header">
+                <div>
+                    <h1>Biblioteca Multimedia</h1>
+                    <p class="subtitle">Organiza y administra tu contenido multimedia.</p>
+                </div>
+            </div>
+
+            <section class="m-card biblioteca-panel" aria-label="Explorador de archivos">
+                <div class="biblioteca-toolbar d-flex align-items-center justify-content-between gap-2">
+                    <div class="d-flex align-items-center gap-2">
+
+                        <button type="button"
+                                class="biblioteca-tool"
+                                id="biblioteca-subir"
+                                title="Subir archivos"
+                                aria-label="Subir archivos">
+                            <i class="fa-solid fa-arrow-up-from-bracket"></i>
+                            <span class="d-none d-sm-inline">Subir</span>
+                        </button>
+
+                        <button type="button"
+                                class="biblioteca-tool"
+                                id="biblioteca-nueva-carpeta"
+                                title="Nueva carpeta"
+                                aria-label="Nueva carpeta">
+                            <i class="fa-solid fa-folder-plus"></i>
+                            <span class="d-none d-sm-inline">Nueva carpeta</span>
+                        </button>
+                        <span class="biblioteca-tool-divider"></span>
+                        <button type="button" class="biblioteca-tool biblioteca-tool-icon" id="biblioteca-actualizar" title="Actualizar"><i class="fa-solid fa-rotate-right"></i></button>
+                        <button type="button" class="biblioteca-tool biblioteca-tool-icon" id="biblioteca-papelera" title="Ver Papelera"><i class="fa-regular fa-trash-can"></i></button>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="biblioteca-toolbar-label d-none d-sm-inline">Vista</span>
+                        <div class="biblioteca-view-switch" role="group" aria-label="Cambiar vista">
+                            <button type="button" id="biblioteca-vista-tarjetas" class="active" aria-pressed="true" title="Tarjetas"><i class="fa-solid fa-border-all"></i></button>
+                            <button type="button" id="biblioteca-vista-lista" aria-pressed="false" title="Lista"><i class="fa-solid fa-list"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="biblioteca-search-row row g-2 align-items-center">
+                    <div class="col-12 col-lg-8">
+                        <div class="biblioteca-search-box">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="search" class="form-control" id="biblioteca-buscar" placeholder="Buscar archivos, carpetas o extensiones..." aria-label="Buscar contenido" />
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        <select class="form-select" id="biblioteca-tipo" aria-label="Filtrar por tipo">
+                            <option value="todos">Todos los tipos</option>
+                            <option value="carpeta">Carpetas</option>
+                            <option value="video">Videos</option>
+                            <option value="imagen">Imágenes</option>
+                            <option value="audio">Audio</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        <select class="form-select" id="biblioteca-orden" aria-label="Ordenar contenido">
+                            <option value="nombre">Nombre A–Z</option>
+                            <option value="reciente">Más recientes</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="biblioteca-location d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <nav id="biblioteca-ruta" aria-label="Ruta de carpetas"></nav>
+                    <span class="biblioteca-count" id="biblioteca-total">0 elementos</span>
+                </div>
+
+                <div id="biblioteca-explorador" class="biblioteca-explorador" tabindex="0" aria-label="Contenido de la carpeta; clic derecho para opciones">
+                    <div id="biblioteca-tarjetas" class="biblioteca-grid"></div>
+                    <div id="biblioteca-lista" class="table-responsive d-none">
+                        <table class="table biblioteca-table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Nombre</th>
+                                    <th>Tipo</th>
+                                    <th>Tamaño</th>
+                                    <th>Modificado</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="biblioteca-lista-body"></tbody>
+                        </table>
+                    </div>
+                    <div id="biblioteca-vacio" class="biblioteca-empty d-none"><i class="fa-regular fa-folder-open"></i><p class="mb-1 fw-semibold">No hay elementos para mostrar</p><span>Prueba con otra búsqueda o carpeta.</span></div>
+                    <div id="biblioteca-drop" class="biblioteca-drop d-none" aria-hidden="true"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Suelta tus archivos aquí</strong><span>Vista previa de la función de carga</span></div>
+                </div>
+
+                <div class="biblioteca-footer d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div class="d-flex align-items-center gap-2"><label for="biblioteca-page-size" class="mb-0">Elementos por página</label><select id="biblioteca-page-size" class="form-select form-select-sm"><option value="12">12</option><option value="24">24</option><option value="48">48</option></select></div>
+                    <div class="d-flex align-items-center gap-3 flex-wrap"><span id="biblioteca-pagination-info"></span><div id="biblioteca-pagination" class="biblioteca-pagination" aria-label="Paginación"></div></div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <input type="file" id="biblioteca-file-input" class="d-none" multiple accept="video/*,image/*,audio/*" />
+    <div id="biblioteca-context-menu" class="biblioteca-context-menu d-none" role="menu"></div>
+</main>
+
+<!-- Modal para crear carpetas y subcarpetas -->
+<div class="modal fade" id="modalNuevaCarpeta" tabindex="-1" aria-labelledby="tituloNuevaCarpeta" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="tituloNuevaCarpeta">
+                    <i class="fa-solid fa-folder-plus text-warning me-2"></i>
+                    Nueva carpeta
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar">
+                </button>
+            </div>
+
+            <form id="formNuevaCarpeta">
+                <div class="modal-body">
+                    <p class="text-muted mb-4">
+                        Organiza el contenido de tu biblioteca multimedia.
+                    </p>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            Ubicación
+                        </label>
+                        <div class="bg-light border rounded p-3">
+                            <i class="fa-solid fa-folder text-warning me-2"></i>
+                            <span id="nueva-carpeta-ubicacion"
+                                  class="text-break">
+                            </span>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label for="nueva-carpeta-nombre" class="form-label fw-semibold">
+                            Nombre de la carpeta
+                        </label>
+                        <input type="text" class="form-control" id="nueva-carpeta-nombre" placeholder="Escribe el nombre de la carpeta" maxlength="200" autocomplete="off">
+                        <div class="form-text">
+                            Máximo 200 caracteres.
+                        </div>
+                    </div>
+                    <div id="nueva-carpeta-error" class="alert alert-danger d-none mt-3 mb-0" role="alert">
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+
+                    <button type="submit" class="btn btn-warning" id="btnConfirmarNuevaCarpeta">
+                        <i class="fa-solid fa-folder-plus me-1"></i>
+                        Crear carpeta
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para renombrar carpetas y subcarpetas -->
+<div class="modal fade" id="modalRenombrarCarpeta" tabindex="-1" aria-labelledby="tituloRenombrarCarpeta" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="tituloRenombrarCarpeta">
+                    <i class="fa-solid fa-pen text-warning me-2"></i>
+                    Renombrar carpeta
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form id="formRenombrarCarpeta">
+                <div class="modal-body">
+                    <p class="text-muted mb-4">
+                        Modifica el nombre de la carpeta seleccionada.
+                    </p>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            Ubicación
+                        </label>
+                        <div class="bg-light border rounded p-3">
+                            <i class="fa-solid fa-folder text-warning me-2"></i>
+                            <span id="renombrar-carpeta-ubicacion"
+                                  class="text-break">
+                            </span>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label for="renombrar-carpeta-nombre"
+                               class="form-label fw-semibold">
+                            Nombre de la carpeta
+                        </label>
+                        <input type="text" class="form-control" id="renombrar-carpeta-nombre" placeholder="Escribe el nuevo nombre" maxlength="200" autocomplete="off">
+                        <div class="form-text">
+                            Máximo 200 caracteres.
+                        </div>
+                    </div>
+                    <div id="renombrar-carpeta-error"
+                         class="alert alert-danger d-none mt-3 mb-0"
+                         role="alert">
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+
+                    <button type="submit" class="btn btn-warning" id="btnConfirmarRenombrarCarpeta">
+                        <i class="fa-solid fa-floppy-disk me-1"></i>
+                        Guardar cambios
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+@section scripts {
+    <script src="~/Scripts/Contenido/BibliotecaMultimedia.js"></script>
+}
+
+
+
+
+
+
+
+
