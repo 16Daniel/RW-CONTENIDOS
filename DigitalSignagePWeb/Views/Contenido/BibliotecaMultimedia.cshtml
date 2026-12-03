@@ -1,5 +1,18 @@
-﻿@{
+﻿@using System.Configuration
+
+@{
     ViewBag.Title = "Biblioteca Multimedia";
+
+
+    //Cargas simultaneas de archivos permitidas desde el webconfig 
+    int maxCargasSimultaneas;
+
+    if (!int.TryParse(
+        ConfigurationManager.AppSettings["Multimedia:MaxConcurrentUploads"],
+        out maxCargasSimultaneas) || maxCargasSimultaneas <= 0)
+    {
+        maxCargasSimultaneas = 2;
+    }
 }
 
 <link rel="stylesheet" href="~/Content/Styles-Mod/Contenido/biblioteca-multimedia.css" />
@@ -8,7 +21,11 @@
       ObtenerContenidoBiblioteca="@Url.Action("ObtenerContenidoBiblioteca", "Contenido")"
       ObtenerRutaCarpeta="@Url.Action("ObtenerRutaCarpeta", "Contenido")"
       CrearCarpeta="@Url.Action("CrearCarpeta", "Contenido")"
-      RenombrarCarpeta="@Url.Action("RenombrarCarpeta", "Contenido")">
+      RenombrarCarpeta="@Url.Action("RenombrarCarpeta", "Contenido")"
+      SubirArchivoMultimedia="@Url.Action("SubirArchivoMultimedia", "Contenido")"
+      ObtenerFormatosMultimedia="@Url.Action("ObtenerFormatosMultimedia", "Contenido")"
+      MaxCargasSimultaneas="@maxCargasSimultaneas">
+
     <div class="section__content section__content--p30">
         <div class="container-fluid">
             <div class="page-header">
@@ -19,32 +36,32 @@
             </div>
 
             <section class="m-card biblioteca-panel" aria-label="Explorador de archivos">
-                <div class="biblioteca-toolbar d-flex align-items-center justify-content-between gap-2">
-                    <div class="d-flex align-items-center gap-2">
+                <div class="biblioteca-toolbar d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
 
-                        <button type="button"
-                                class="biblioteca-tool"
-                                id="biblioteca-subir"
-                                title="Subir archivos"
-                                aria-label="Subir archivos">
+                        <button type="button" class="biblioteca-tool" id="biblioteca-subir" title="Subir archivos" aria-label="Subir archivos">
                             <i class="fa-solid fa-arrow-up-from-bracket"></i>
-                            <span class="d-none d-sm-inline">Subir</span>
+                            <span class="d-none d-lg-inline">Subir</span>
                         </button>
 
-                        <button type="button"
-                                class="biblioteca-tool"
-                                id="biblioteca-nueva-carpeta"
-                                title="Nueva carpeta"
-                                aria-label="Nueva carpeta">
+                        <button type="button" class="biblioteca-tool" id="biblioteca-nueva-carpeta" title="Nueva carpeta" aria-label="Nueva carpeta">
                             <i class="fa-solid fa-folder-plus"></i>
-                            <span class="d-none d-sm-inline">Nueva carpeta</span>
+                            <span class="d-none d-lg-inline">Nueva carpeta</span>
                         </button>
                         <span class="biblioteca-tool-divider"></span>
                         <button type="button" class="biblioteca-tool biblioteca-tool-icon" id="biblioteca-actualizar" title="Actualizar"><i class="fa-solid fa-rotate-right"></i></button>
                         <button type="button" class="biblioteca-tool biblioteca-tool-icon" id="biblioteca-papelera" title="Ver Papelera"><i class="fa-regular fa-trash-can"></i></button>
+                        <span class="biblioteca-tool-divider"></span>
+
+                        <button type="button" class="biblioteca-tool" id="biblioteca-cargas" title="Consultar estatus de carga de archivos" aria-label="Consultar estatus de carga de archivos" data-bs-toggle="modal" data-bs-target="#modalCargasMultimedia">
+                            <i class="fa-solid fa-list-check"></i>
+                            <span class="d-none d-lg-inline">Estatus de cargas</span>
+                            <span id="biblioteca-cargas-contador" class="badge rounded-pill bg-warning text-dark d-none">0</span>
+                        </button>
+
                     </div>
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="biblioteca-toolbar-label d-none d-sm-inline">Vista</span>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="biblioteca-toolbar-label d-none d-lg-inline">Vista</span>
                         <div class="biblioteca-view-switch" role="group" aria-label="Cambiar vista">
                             <button type="button" id="biblioteca-vista-tarjetas" class="active" aria-pressed="true" title="Tarjetas"><i class="fa-solid fa-border-all"></i></button>
                             <button type="button" id="biblioteca-vista-lista" aria-pressed="false" title="Lista"><i class="fa-solid fa-list"></i></button>
@@ -78,6 +95,11 @@
 
                 <div class="biblioteca-location d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <nav id="biblioteca-ruta" aria-label="Ruta de carpetas"></nav>
+                    <div class="d-flex align-items-center justify-content-center gap-2 small text-muted text-center px-2">
+                        <i class="fa-solid fa-cloud-arrow-up flex-shrink-0"></i>
+                        <span>Arrastra y suelta tus archivos aquí para subirlos</span>
+                    </div>
+
                     <span class="biblioteca-count" id="biblioteca-total">0 elementos</span>
                 </div>
 
@@ -109,7 +131,7 @@
         </div>
     </div>
 
-    <input type="file" id="biblioteca-file-input" class="d-none" multiple accept="video/*,image/*,audio/*" />
+    <input type="file" id="biblioteca-file-input" class="d-none" multiple accept=".mp4,.jpg,.jpeg,.png,.mp3" />
     <div id="biblioteca-context-menu" class="biblioteca-context-menu d-none" role="menu"></div>
 </main>
 
@@ -122,8 +144,7 @@
                     <i class="fa-solid fa-folder-plus text-warning me-2"></i>
                     Nueva carpeta
                 </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar">
-                </button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
 
             <form id="formNuevaCarpeta">
@@ -137,9 +158,7 @@
                         </label>
                         <div class="bg-light border rounded p-3">
                             <i class="fa-solid fa-folder text-warning me-2"></i>
-                            <span id="nueva-carpeta-ubicacion"
-                                  class="text-break">
-                            </span>
+                            <span id="nueva-carpeta-ubicacion" class="text-break"></span>
                         </div>
                     </div>
                     <div class="mb-2">
@@ -147,19 +166,15 @@
                             Nombre de la carpeta
                         </label>
                         <input type="text" class="form-control" id="nueva-carpeta-nombre" placeholder="Escribe el nombre de la carpeta" maxlength="200" autocomplete="off">
-                        <div class="form-text">
-                            Máximo 200 caracteres.
-                        </div>
+                        <div class="form-text">Máximo 200 caracteres.</div>
                     </div>
-                    <div id="nueva-carpeta-error" class="alert alert-danger d-none mt-3 mb-0" role="alert">
-                    </div>
+                    <div id="nueva-carpeta-error" class="alert alert-danger d-none mt-3 mb-0" role="alert"></div>
                 </div>
 
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
                         Cancelar
                     </button>
-
                     <button type="submit" class="btn btn-warning" id="btnConfirmarNuevaCarpeta">
                         <i class="fa-solid fa-folder-plus me-1"></i>
                         Crear carpeta
@@ -198,8 +213,7 @@
                         </div>
                     </div>
                     <div class="mb-2">
-                        <label for="renombrar-carpeta-nombre"
-                               class="form-label fw-semibold">
+                        <label for="renombrar-carpeta-nombre" class="form-label fw-semibold">
                             Nombre de la carpeta
                         </label>
                         <input type="text" class="form-control" id="renombrar-carpeta-nombre" placeholder="Escribe el nuevo nombre" maxlength="200" autocomplete="off">
@@ -207,9 +221,7 @@
                             Máximo 200 caracteres.
                         </div>
                     </div>
-                    <div id="renombrar-carpeta-error"
-                         class="alert alert-danger d-none mt-3 mb-0"
-                         role="alert">
+                    <div id="renombrar-carpeta-error" class="alert alert-danger d-none mt-3 mb-0" role="alert">
                     </div>
                 </div>
 
@@ -224,6 +236,139 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de administración de cargas multimedia -->
+<div class="modal fade" id="modalCargasMultimedia" tabindex="-1" aria-labelledby="tituloCargasMultimedia" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <!-- Encabezado -->
+            <div class="modal-header">
+                <h5 class="modal-title" id="tituloCargasMultimedia">
+                    <i class="fa-solid fa-cloud-arrow-up text-warning me-2"></i>
+                    Estatus de carga de archivos multimedia
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <!-- Contenido -->
+            <div class="modal-body">
+
+                <!-- Estado vacío -->
+                <div id="biblioteca-cargas-vacio" class="text-center py-5">
+                    <i class="fa-solid fa-cloud-arrow-up fa-3x text-secondary opacity-50 mb-3"></i>
+                    <h6 class="fw-semibold">No hay cargas pendientes</h6>
+                    <p class="text-muted small mb-0">
+                        Consulta aquí el progreso de las cargas multimedia.
+                    </p>
+                </div>
+
+                <!-- Contenedor de cargas -->
+                <div id="biblioteca-cargas-contenido" class="d-none">
+                    <!-- Progreso general -->
+                    <!-- Resumen general de cargas -->
+                    <div id="biblioteca-cargas-resumen" class="mb-4">
+                        <!-- Progreso general -->
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-semibold">Progreso general</span>
+                            <span id="biblioteca-cargas-porcentaje" class="fw-semibold">
+                                0%
+                            </span>
+                        </div>
+
+                        <div class="progress" style="height: 8px;" role="progressbar" aria-label="Progreso general de cargas" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" id="biblioteca-cargas-progress">
+                            <div id="biblioteca-cargas-barra" class="progress-bar bg-warning" style="width: 0%;"></div>
+                        </div>
+
+                        <div id="biblioteca-cargas-procesados" class="txt-carga-process text-muted mt-2 mb-3">
+                            0 de 0 archivos procesados
+                        </div>
+
+                        <!-- Indicadores de estado -->
+                        <!-- Indicadores de estado -->
+                        <div class="bg-light rounded-3 p-3">
+
+                            <div class="row g-3 small">
+
+                                <!-- Completados -->
+                                <div class="col-6 col-lg-3">
+                                    <div class="d-flex align-items-center justify-content-center gap-2">
+                                        <i class="fa-solid fa-circle-check text-success"></i>
+                                        <span id="biblioteca-cargas-completados" class="fw-semibold text-success">0</span>
+                                        <span class="txt-carga-process text-muted">
+                                            Completados
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- En proceso -->
+                                <div class="col-6 col-lg-3">
+                                    <div class="d-flex align-items-center justify-content-center gap-2">
+                                        <i class="fa-solid fa-spinner text-warning"></i>
+                                        <span id="biblioteca-cargas-en-proceso" class="fw-semibold text-warning">0</span>
+                                        <span class="txt-carga-process text-muted">
+                                            En proceso
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- En espera -->
+                                <div class="col-6 col-lg-3">
+                                    <div class="d-flex align-items-center justify-content-center gap-2">
+                                        <i class="fa-regular fa-clock text-secondary"></i>
+                                        <span id="biblioteca-cargas-en-espera" class="fw-semibold text-secondary">0</span>
+                                        <span class="txt-carga-process text-muted">
+                                            En espera
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Con errores -->
+                                <div class="col-6 col-lg-3">
+                                    <div class="d-flex align-items-center justify-content-center gap-2">
+                                        <i class="fa-solid fa-circle-xmark text-danger"></i>
+                                        <span id="biblioteca-cargas-errores" class="fw-semibold text-danger">0</span>
+                                        <span class="txt-carga-process text-muted">
+                                            Con errores
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Listado de archivos -->
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <h6 class="fw-semibold mb-0">Archivos</h6>
+
+                        <span id="biblioteca-cargas-total"
+                              class="small text-muted">
+                            0 archivos
+                        </span>
+                    </div>
+
+                    <div id="biblioteca-cargas-listado" class="d-flex flex-column gap-2">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pie del modal -->
+            <div class="modal-footer">
+                <button type="button"
+                        id="biblioteca-limpiar-cargas"
+                        class="btn btn-outline-secondary btn-sm me-auto"
+                        title="Limpiar cargas finalizadas"
+                        disabled>
+
+                    <i class="fa-solid fa-eraser me-1"></i>
+                    Limpiar finalizados
+
+                </button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    Cerrar
+                </button>
+            </div>
         </div>
     </div>
 </div>

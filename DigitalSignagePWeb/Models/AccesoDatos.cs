@@ -112,6 +112,15 @@ namespace DigitalSignagePWeb.Models
         // SP para renombrar carpetas y subcarpetas conservando su ubicación y relaciones.
         public string GCBibliotecaRenombrarCarpetas { get { return "EXEC SpOpMxDS_Biblioteca_RenombrarCarpetas @id_carpeta, @nombre, @id_usuario"; } }
 
+        // Obtiene las configuraciones técnicas multimedia habilitadas y vigentes.
+        public string GCBibliotecaObtenerConfiguracionesMultimedia { get { return "EXEC dbo.SpOpMxDS_Biblioteca_ObtenerConfiguracionesMultimedia @id_tipo_archivo"; } }
+
+        // Obtiene el formato de archivo multimedia habilitado y vigente para una extensión específica.
+        public string GCBibliotecaObtenerFormatoArchivo { get { return "EXEC dbo.SpOpMxDS_Biblioteca_ObtenerFormatoArchivo @extension"; } }
+        
+        // Registra un archivo multimedia previamente validado y publicado en el almacenamiento físico.
+        public string GCBibliotecaRegistrarArchivos { get { return "EXEC dbo.SpOpMxDS_Biblioteca_RegistrarArchivos @id_carpeta, @nombre, @nombre_fisico, @ruta_relativa, @id_formato_archivo, @tamanio_bytes, @hash_sha256, @duracion_segundos, @ancho, @alto, @codec_video, @codec_audio, @id_usuario, @perfil_video, @nivel_video, @fps, @bitrate_video_kbps, @bitrate_pico_video_kbps, @profundidad_color, @formato_pixel, @faststart, @perfil_audio, @bitrate_audio_kbps, @frecuencia_audio_hz, @canales_audio, @modo_bitrate_audio, @sonoridad_lufs, @pico_verdadero_dbtp, @audio_normalizado, @version_estandar"; } }
+
         #endregion
 
         #region Agent

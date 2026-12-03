@@ -133,6 +133,13 @@
     <Compile Include="Models\AccesoDatos.cs" />
     <Compile Include="Models\ConfiguracionPlayerConfirmarRequest.cs" />
     <Compile Include="Models\InformacionUsuario.cs" />
+    <Compile Include="Models\MultimediaAudioAnalysisResult.cs" />
+    <Compile Include="Models\MultimediaMetadata.cs" />
+    <Compile Include="Models\MultimediaMp3Service.cs" />
+    <Compile Include="Models\MultimediaTechnicalConfiguration.cs" />
+    <Compile Include="Models\MultimediaUploadResult.cs" />
+    <Compile Include="Models\MultimediaValidationError.cs" />
+    <Compile Include="Models\MultimediaValidationResult.cs" />
     <Compile Include="Models\Player.cs" />
     <Compile Include="Models\PlayerComandoActivo.cs" />
     <Compile Include="Models\PlayerComandos.cs" />
@@ -143,6 +150,18 @@
     <Compile Include="Models\UnidadAlmacenamientoPlayer.cs" />
     <Compile Include="Models\UtilidadesGenerales.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Services\Multimedia\MultimediaAudioService.cs" />
+    <Compile Include="Services\Multimedia\MultimediaConfiguration.cs" />
+    <Compile Include="Services\Multimedia\MultimediaMetadataService.cs" />
+    <Compile Include="Services\Multimedia\MultimediaMp4Service.cs" />
+    <Compile Include="Services\Multimedia\MultimediaProcessResult.cs" />
+    <Compile Include="Services\Multimedia\MultimediaProcessService.cs" />
+    <Compile Include="Services\Multimedia\MultimediaReconciliationScheduler.cs" />
+    <Compile Include="Services\Multimedia\MultimediaReconciliationService.cs" />
+    <Compile Include="Services\Multimedia\MultimediaStorageService.cs" />
+    <Compile Include="Services\Multimedia\MultimediaTechnicalConfigurationService.cs" />
+    <Compile Include="Services\Multimedia\MultimediaUploadService.cs" />
+    <Compile Include="Services\Multimedia\MultimediaValidationService.cs" />
     <Compile Include="Services\Security\RsaSignatureService.cs" />
   </ItemGroup>
   <ItemGroup>

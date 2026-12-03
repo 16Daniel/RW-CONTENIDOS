@@ -1,14 +1,19 @@
 ﻿using DigitalSignagePWeb.Models;
+using DigitalSignagePWeb.Services.Multimedia;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.Diagnostics;
+using System.IO;
+using System.Threading.Tasks;
 using System.Web;
 using System.Web.Mvc;
+using System.Web.SessionState;
 
 namespace DigitalSignagePWeb.Controllers
 {
     [Authorize]
+    [SessionState(SessionStateBehavior.ReadOnly)]
     [OutputCache(NoStore = true, Duration = 0, VaryByParam = "None")]
     public class ContenidoController : Controller
     {
@@ -391,6 +396,375 @@ namespace DigitalSignagePWeb.Controllers
                 });
             }
         }
+
+       
+        // Eliminar esto
+        /// <summary>
+        /// Ejecuta las pruebas de validación técnica multimedia
+        /// utilizando las configuraciones vigentes de SQL Server.
+        /// No modifica ni normaliza los archivos originales.
+        /// </summary>
+        /// <returns>
+        /// Resultado individual de cada archivo, incumplimientos
+        /// técnicos y tiempos de procesamiento.
+        /// </returns>
+        [HttpGet]
+        [Authorize]
+        public async Task<JsonResult> ValidarMetadataMultimedia()
+        {
+            Stopwatch stopwatchGeneral = Stopwatch.StartNew();
+
+            try
+            {
+                // Inicializar la configuración de infraestructura.
+                var configuration = new MultimediaConfiguration();
+
+                var processService = new MultimediaProcessService(configuration);
+
+                // Recuperar las configuraciones técnicas una sola vez.
+                var technicalConfigurationService = new MultimediaTechnicalConfigurationService();
+
+                var configuracionesTecnicas = technicalConfigurationService.ObtenerConfiguraciones();
+
+                // Inicializar los servicios multimedia.
+                var metadataService = new MultimediaMetadataService(processService, configuracionesTecnicas);
+
+                var audioService = new MultimediaAudioService(processService);
+
+                var validationService = new MultimediaValidationService(metadataService, audioService, configuracionesTecnicas);
+
+                // Obtener la carpeta de archivos de pruebas.
+                string rutaPruebas = Path.Combine(Directory.GetParent(configuration.StoragePath).FullName, "Pruebas");
+
+                if (!Directory.Exists(rutaPruebas))
+                {
+                    throw new DirectoryNotFoundException(
+                        $"No se encontró la carpeta de pruebas: {rutaPruebas}");
+                }
+
+                // Obtener todos los archivos del directorio principal.
+                // No filtrar por formatos permitidos, ya que también
+                // necesitamos comprobar el rechazo de formatos incompatibles.
+                string[] archivos = Directory.GetFiles(rutaPruebas);
+
+                if (archivos.Length == 0)
+                {
+                    throw new InvalidOperationException(
+                        "No se encontraron archivos multimedia para validar.");
+                }
+
+                var resultados = new List<object>();
+
+                int aceptados = 0;
+                int rechazados = 0;
+                int errores = 0;
+
+                // Validar cada archivo de manera independiente.
+                foreach (string archivo in archivos)
+                {
+                    Stopwatch stopwatch = Stopwatch.StartNew();
+
+                    try
+                    {
+                        MultimediaValidationResult resultado = await validationService.ValidarArchivoAsync(archivo);
+
+                        stopwatch.Stop();
+
+                        if (resultado.EsValido)
+                        {
+                            aceptados++;
+                        }
+                        else
+                        {
+                            rechazados++;
+                        }
+
+                        resultados.Add(new
+                        {
+                            Archivo = Path.GetFileName(archivo),
+
+                            Status = resultado.EsValido ? "ACEPTADO" : "RECHAZADO",
+
+                            TiempoAnalisisMs = stopwatch.ElapsedMilliseconds,
+                            resultado.EsValido,
+                            resultado.ValidacionCompleta,
+                            resultado.IdConfiguracionMultimedia,
+                            resultado.VersionEstandar,
+                            resultado.TotalErrores,
+                            resultado.Errores,
+                            resultado.ValidacionesOmitidas,
+                            resultado.Metadata,
+                            resultado.AnalisisAudio
+                        });
+                    }
+                    catch (Exception ex)
+                    {
+                        stopwatch.Stop();
+
+                        Trace.TraceError(ex.ToString());
+
+                        resultados.Add(new
+                        {
+                            Archivo = Path.GetFileName(archivo),
+                            Status = "ERROR",
+                            TiempoAnalisisMs = stopwatch.ElapsedMilliseconds,
+                            Message = ex.Message,
+                            Detail = ex.InnerException?.Message
+                        });
+
+                        errores++;
+                    }
+                }
+
+                stopwatchGeneral.Stop();
+
+                // Devolver el resultado general del lote.
+                return Json(new
+                {
+                    Status = errores == 0 ? "OK" : "ERROR",
+                    TotalArchivos = archivos.Length,
+                    Aceptados = aceptados,
+                    Rechazados = rechazados,
+                    Errores = errores,
+                    TiempoTotalMs = stopwatchGeneral.ElapsedMilliseconds,
+                    Data = resultados
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                stopwatchGeneral.Stop();
+
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message,
+                    Detail = ex.InnerException?.Message,
+                    TiempoTotalMs = stopwatchGeneral.ElapsedMilliseconds
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+
+        /// <summary>
+        /// Recibe un archivo multimedia, ejecuta las validaciones
+        /// técnicas y registra el archivo aceptado en la biblioteca.
+        /// </summary>
+        /// <param name="archivo">Archivo multimedia recibido.</param>
+        /// <param name="id_carpeta">Carpeta destino; null representa la raíz.</param>
+        /// <returns>Resultado detallado de la operación de carga.</returns>
+        [HttpPost]
+        [Authorize]
+        public async Task<JsonResult> SubirArchivoMultimedia(HttpPostedFileBase archivo, int? id_carpeta = null)
+        {
+            try
+            {
+                // Validar usuario autenticado.
+                int idUsuario;
+
+                if (!int.TryParse(
+                    Convert.ToString(Session["id_usuario"]),
+                    out idUsuario) || idUsuario <= 0)
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = "No se encontró un usuario válido en la sesión."
+                    });
+                }
+
+                // Validar archivo recibido.
+                if (archivo == null || archivo.ContentLength <= 0)
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = "Debe proporcionar un archivo multimedia válido."
+                    });
+                }
+
+                // Normalizar la carpeta raíz.
+                if (id_carpeta == 0)
+                {
+                    id_carpeta = null;
+                }
+
+                if (id_carpeta.HasValue && id_carpeta.Value < 0)
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = "El identificador de carpeta no es válido."
+                    });
+                }
+
+                // Inicializar configuración y servicios multimedia.
+                var configuration = new MultimediaConfiguration();
+
+                var storageService = new MultimediaStorageService(configuration);
+
+                var processService = new MultimediaProcessService(configuration);
+
+                var technicalConfigurationService = new MultimediaTechnicalConfigurationService();
+
+                var configuracionesTecnicas = technicalConfigurationService.ObtenerConfiguraciones();
+
+                var metadataService = new MultimediaMetadataService(processService, configuracionesTecnicas);
+
+                var audioService = new MultimediaAudioService(processService);
+
+                var validationService = new MultimediaValidationService(metadataService, audioService, configuracionesTecnicas);
+
+                var uploadService = new MultimediaUploadService(configuration, storageService, validationService);
+
+                // Ejecutar el proceso completo de carga.
+                MultimediaUploadResult resultado = await uploadService.SubirArchivoAsync(archivo.InputStream, archivo.FileName, archivo.ContentLength, id_carpeta, idUsuario);
+
+                return Json(resultado);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message
+                });
+            }
+        }
+
+        /// <summary>
+        /// Ejecuta manualmente la reconciliación de operaciones
+        /// multimedia pendientes. Exclusivo para pruebas de desarrollo.
+        /// </summary>
+        /// <returns>Resultado de la ejecución del servicio.</returns>
+        [HttpPost]
+        [Authorize]
+        public JsonResult ProbarReconciliacionMultimedia()
+        {
+            try
+            {
+                if (!HttpContext.IsDebuggingEnabled)
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = "Operación disponible únicamente en desarrollo."
+                    });
+                }
+
+                var configuration = new MultimediaConfiguration();
+
+                var storageService =
+                    new MultimediaStorageService(configuration);
+
+                var reconciliationService =
+                    new MultimediaReconciliationService(
+                        configuration,
+                        storageService);
+
+                reconciliationService.ReconciliarPendientes();
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Message = "Recorrido de reconciliación finalizado. Consulte las trazas para conocer los resultados individuales."
+                });
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message
+                });
+            }
+        }
+
+        /// <summary>
+        /// Obtiene los formatos multimedia permitidos de acuerdo
+        /// con las configuraciones técnicas vigentes en SQL Server.
+        /// </summary>
+        /// <returns>
+        /// Tipos de archivo, extensiones permitidas y tamaño máximo autorizado.
+        /// </returns>
+        [HttpGet]
+        [Authorize]
+        public JsonResult ObtenerFormatosMultimedia()
+        {
+            try
+            {
+                var servicio = new MultimediaTechnicalConfigurationService();
+
+                // Consultar las configuraciones y Stored Procedure.
+                var configuraciones = servicio.ObtenerConfiguraciones();
+
+                var formatos = new List<object>();
+
+                foreach (var configuracion in configuraciones)
+                {
+                    var extensiones = new HashSet<string>(
+                        StringComparer.OrdinalIgnoreCase);
+
+                    // Separar y normalizar las extensiones configuradas en SQL Server.
+                    foreach (string formato in configuracion.FormatosPermitidos.Split(','))
+                    {
+                        string extension = formato.Trim()
+                            .TrimStart('.')
+                            .ToLowerInvariant();
+
+                        if (!string.IsNullOrWhiteSpace(extension))
+                        {
+                            extensiones.Add(extension);
+                        }
+                    }
+
+                    if (extensiones.Count == 0)
+                    {
+                        throw new InvalidOperationException(
+                            $"No existen extensiones válidas para el tipo de archivo " +
+                            $"{configuracion.IdTipoArchivo}.");
+                    }
+
+                    // Exponer únicamente la información requerida por el frontend.
+                    formatos.Add(new
+                    {
+                        IdTipoArchivo = configuracion.IdTipoArchivo,
+                        FormatosPermitidos = new List<string>(extensiones),
+                        TamanioMaximoBytes = configuracion.TamanioMaximoBytes
+                    });
+                }
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Data = formatos
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message,
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+
 
         #endregion
     }

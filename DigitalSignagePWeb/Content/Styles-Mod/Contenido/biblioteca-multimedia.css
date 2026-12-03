@@ -475,7 +475,8 @@ body.app #biblioteca-multimedia .biblioteca-table {
         }
 
 /* Botón de acciones de archivos y carpetas */
-body.app #biblioteca-multimedia .biblioteca-row-action {
+body.app #biblioteca-multimedia .biblioteca-row-action,
+body.app #modalCargasMultimedia .biblioteca-row-action {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -490,20 +491,138 @@ body.app #biblioteca-multimedia .biblioteca-row-action {
 }
 
     /* Mismo hover amarillo de Monitoreo */
-    body.app #biblioteca-multimedia .biblioteca-row-action:hover {
+    body.app #biblioteca-multimedia .biblioteca-row-action:hover,
+    body.app #modalCargasMultimedia .biblioteca-row-action:hover {
         background-color: #fff5d9;
         border-color: #ffcc66;
         color: #a66a00;
     }
 
         /* Vibración del icono al pasar el cursor */
-        body.app #biblioteca-multimedia .biblioteca-row-action:hover i {
+        body.app #biblioteca-multimedia .biblioteca-row-action:hover i,
+        body.app #modalCargasMultimedia .biblioteca-row-action:hover i {
             animation: bibliotecaIconVibrate 0.12s linear 3;
         }
 
 #nueva-carpeta-ubicacion,
 #renombrar-carpeta-ubicacion {
     font-size: 13px;
+}
+
+.txt-carga-process {
+    font-size: 13px;
+}
+
+/* Iconos de las tarjetas de cargas multimedia */
+#modalCargasMultimedia .biblioteca-carga-icono .imagen {
+    color: #79a9a3;
+}
+
+#modalCargasMultimedia .biblioteca-carga-icono .video {
+    color: #8e9caf;
+}
+
+#modalCargasMultimedia .biblioteca-carga-icono .audio {
+    color: #a18fba;
+}
+
+#biblioteca-cargas-listado {
+    margin-left: 4px;
+    margin-right: 4px;
+}
+
+.carga-estado-detalle {
+    font-size:13px
+}
+
+/* Orientación del icono según el estado del desplegable */
+#modalCargasMultimedia .biblioteca-row-action[aria-expanded="true"] i {
+    rotate: 90deg;
+}
+
+#modalCargasMultimedia .biblioteca-row-action i {
+    transition: rotate 0.2s ease;
+}
+
+/* Miniaturas de archivos en la cola de cargas. */
+#modalCargasMultimedia .biblioteca-carga-icono {
+    width: 88px;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 5px;
+}
+
+#modalCargasMultimedia .biblioteca-carga-miniatura {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* Media Query's */
+
+@media (prefers-reduced-motion: reduce) {
+    #modalCargasMultimedia .biblioteca-row-action i {
+        transition: none;
+    }
+}
+
+/* Vibración periódica de los indicadores de error */
+#modalCargasMultimedia [id^="biblioteca-carga-indicador-"] > i.text-danger {
+    animation: bibliotecaAlertaError 2s ease-in-out infinite;
+}
+
+/* Animación de eliminación de cargas finalizadas. */
+#biblioteca-cargas-listado {
+    overflow-x: hidden;
+}
+
+.biblioteca-carga-eliminando {
+    pointer-events: none;
+    animation: bibliotecaEliminarCarga 250ms ease-in forwards;
+}
+
+@keyframes bibliotecaEliminarCarga {
+    from {
+        transform: translateX(0);
+        opacity: 1;
+    }
+
+    to {
+        transform: translateX(-100%);
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .biblioteca-carga-eliminando {
+        animation: none;
+        opacity: 0;
+    }
+}
+
+/* Vibración breve seguida de una pausa */
+@keyframes bibliotecaAlertaError {
+    0%, 20%, 100% {
+        transform: translateX(0);
+    }
+
+    4%, 12% {
+        transform: translateX(-2px);
+    }
+
+    8%, 16% {
+        transform: translateX(2px);
+    }
+}
+
+/* Respetar las preferencias de accesibilidad */
+@media (prefers-reduced-motion: reduce) {
+    #modalCargasMultimedia [id^="biblioteca-carga-indicador-"] > i.text-danger {
+        animation: none;
+    }
 }
 
 /* Animación de vibración */
@@ -523,7 +642,8 @@ body.app #biblioteca-multimedia .biblioteca-row-action {
 
 /* Respetar las preferencias de accesibilidad */
 @media (prefers-reduced-motion: reduce) {
-    body.app #biblioteca-multimedia .biblioteca-row-action:hover i {
+    body.app #biblioteca-multimedia .biblioteca-row-action:hover i,
+    body.app #modalCargasMultimedia .biblioteca-row-action:hover i {
         animation: none;
     }
 }
@@ -531,11 +651,11 @@ body.app #biblioteca-multimedia .biblioteca-row-action {
 
 
 
-/* Barra compacta para dispositivos móviles */
-@media (max-width: 597px) {
+/* Barra compacta para dispositivos móviles y tablets */
+@media (max-width: 991.98px) {
 
     body.app #biblioteca-multimedia .biblioteca-toolbar {
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
         gap: 6px !important;
     }
 
