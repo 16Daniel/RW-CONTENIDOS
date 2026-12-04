@@ -137,6 +137,24 @@ namespace DigitalSignagePWeb.Services.Multimedia
         }
 
         /// <summary>
+        /// Obtiene la ruta segura de la miniatura asociada
+        /// a un archivo multimedia.
+        /// </summary>
+        /// <param name="nombreFisico">
+        /// Nombre físico del archivo multimedia original.
+        /// </param>
+        /// <returns>Ruta absoluta de la miniatura JPEG.</returns>
+        public string ObtenerRutaMiniatura(string nombreFisico)
+        {
+            // Validar previamente el nombre del archivo original.
+            ObtenerRutaDefinitiva(nombreFisico);
+
+            return ConstruirRutaSegura(
+                _configuration.ThumbnailsPath,
+                nombreFisico + ".jpg");
+        }
+
+        /// <summary>
         /// Publica un archivo previamente validado en el almacenamiento
         /// definitivo, sin sobrescribir archivos existentes.
         /// </summary>

@@ -4,7 +4,7 @@
     ViewBag.Title = "Biblioteca Multimedia";
 
 
-    //Cargas simultaneas de archivos permitidas desde el webconfig 
+    //Cargas simultaneas de archivos permitidas desde el webconfig
     int maxCargasSimultaneas;
 
     if (!int.TryParse(
@@ -24,6 +24,12 @@
       RenombrarCarpeta="@Url.Action("RenombrarCarpeta", "Contenido")"
       SubirArchivoMultimedia="@Url.Action("SubirArchivoMultimedia", "Contenido")"
       ObtenerFormatosMultimedia="@Url.Action("ObtenerFormatosMultimedia", "Contenido")"
+      ObtenerMiniaturaMultimedia="@Url.Action("ObtenerMiniaturaMultimedia", "Contenido")"
+      ObtenerVistaPreviaMultimedia="@Url.Action("ObtenerVistaPreviaMultimedia", "Contenido")"
+      DescargarArchivoMultimedia="@Url.Action("DescargarArchivoMultimedia", "Contenido")"
+      RenombrarArchivo="@Url.Action("RenombrarArchivo", "Contenido")"
+      MoverElemento="@Url.Action("MoverElemento", "Contenido")"
+      BuscarContenidoBiblioteca="@Url.Action("BuscarContenidoBiblioteca", "Contenido")"
       MaxCargasSimultaneas="@maxCargasSimultaneas">
 
     <div class="section__content section__content--p30">
@@ -93,16 +99,25 @@
                     </div>
                 </div>
 
-                <div class="biblioteca-location d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="biblioteca-location d-flex flex-column align-items-stretch gap-2">
                     <nav id="biblioteca-ruta" aria-label="Ruta de carpetas"></nav>
-                    <div class="d-flex align-items-center justify-content-center gap-2 small text-muted text-center px-2">
-                        <i class="fa-solid fa-cloud-arrow-up flex-shrink-0"></i>
-                        <span>Arrastra y suelta tus archivos aquí para subirlos</span>
+
+                    <div class="d-flex align-items-center justify-content-between position-relative gap-2 mt-2">
+                        <div class="d-flex align-items-center justify-content-start justify-content-lg-center flex-grow-1 gap-2 small text-muted">
+                            <i class="fa-solid fa-cloud-arrow-up flex-shrink-0"></i>
+                            <span class="d-none d-md-inline">
+                                Arrastra y suelta tus archivos aquí para subirlos
+                            </span>
+                            <span class="d-md-none">
+                                Arrastra tus archivos aquí
+                            </span>
+                        </div>
+                        <span class="biblioteca-count text-nowrap" id="biblioteca-total">
+                            0 elementos
+                        </span>
                     </div>
 
-                    <span class="biblioteca-count" id="biblioteca-total">0 elementos</span>
                 </div>
-
                 <div id="biblioteca-explorador" class="biblioteca-explorador" tabindex="0" aria-label="Contenido de la carpeta; clic derecho para opciones">
                     <div id="biblioteca-tarjetas" class="biblioteca-grid"></div>
                     <div id="biblioteca-lista" class="table-responsive d-none">
@@ -373,6 +388,219 @@
     </div>
 </div>
 
+<!-- Modal de vista previa multimedia -->
+<div class="modal fade" id="modalVistaPreviaMultimedia" tabindex="-1" aria-labelledby="vista-previa-titulo" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="biblioteca-preview-icon">
+                        <i class="fa-solid fa-eye"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title mb-0" id="vista-previa-titulo">
+                            Vista previa
+                        </h5>
+                        <small class="text-muted">
+                            Biblioteca Multimedia
+                        </small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar">
+                </button>
+            </div>
+
+            <div class="modal-body p-3 p-md-4">
+                <!-- Información del archivo -->
+                <div class="mb-3">
+                    <div id="vista-previa-nombre" class="fw-semibold text-break mb-2"></div>
+                    <div class="d-flex align-items-center flex-wrap gap-2">
+                        <span id="vista-previa-tipo" class="badge text-bg-light border"></span>
+                        <small id="vista-previa-tamano" class="text-muted"></small>
+                    </div>
+                </div>
+
+                <!-- Área de reproducción -->
+                <div id="vista-previa-escenario" class="biblioteca-preview-stage">
+                    <div id="vista-previa-cargando" class="text-center text-white p-4 d-none" role="status">
+                        <div class="spinner-border text-warning mb-3"></div>
+                        <div>Preparando contenido multimedia...</div>
+                    </div>
+
+                    <div id="vista-previa-error" class="text-center text-white p-4 d-none" role="alert">
+                        <i class="fa-solid fa-circle-exclamation fa-2x text-warning mb-3"></i>
+                        <div id="vista-previa-error-mensaje" class="small text-break"></div>
+                    </div>
+
+                    <!-- Contenedor dinámico del reproductor -->
+                    <div id="vista-previa-contenido"
+                         class="w-100">
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="modal-footer">
+                <small class="text-muted me-auto">
+                    <i class="fa-solid fa-circle-info me-1"></i>
+                    Vista previa del archivo original
+                </small>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    Cerrar
+                </button>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Modal para renombrar archivos multimedia -->
+<div class="modal fade" id="modalRenombrarArchivo" tabindex="-1" aria-labelledby="tituloRenombrarArchivo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="tituloRenombrarArchivo">
+                    <i class="fa-solid fa-pen text-warning me-2"></i>
+                    Renombrar archivo
+                </h5>
+
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <form id="formRenombrarArchivo" novalidate>
+                <div class="modal-body">
+
+                    <p class="text-muted mb-4">
+                        Modifica el nombre del archivo seleccionado.
+                    </p>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            Ubicación
+                        </label>
+                        <div class="bg-light border rounded p-3">
+                            <i class="fa-solid fa-folder text-warning me-2"></i>
+                            <span id="renombrar-archivo-ubicacion"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            Archivo actual
+                        </label>
+
+                        <div class="bg-light border rounded p-3 text-break">
+                            <i id="renombrar-archivo-icono" class="fa-solid fa-file text-warning me-2"></i>
+                            <span id="renombrar-archivo-actual"></span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="text" class="form-control flex-grow-1 w-auto" id="renombrar-archivo-nombre" maxlength="255" autocomplete="off">
+                        <span class="bg-light border rounded px-3 py-2 flex-shrink-0"
+                              id="renombrar-archivo-extension">
+                        </span>
+                    </div>
+                    <div id="renombrar-archivo-error" class="alert alert-danger d-none mt-3 mb-0" role="alert">
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="btn btn-warning" id="btnConfirmarRenombrarArchivo" disabled>
+                        <i class="fa-solid fa-floppy-disk me-1"></i>
+                        Guardar cambios
+                    </button>
+
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+
+<!-- Modal compartido para mover archivos y carpetas -->
+<div class="modal fade" id="modalMoverElemento" tabindex="-1" aria-labelledby="tituloMoverElemento" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="tituloMoverElemento">
+                    <i class="fa-solid fa-folder-tree text-warning me-2"></i>
+                    Mover elemento
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <form id="formMoverElemento">
+                <div class="modal-body">
+                    <p class="text-muted mb-4">
+                        Selecciona la nueva ubicación del elemento.
+                    </p>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            Elemento seleccionado
+                        </label>
+                        <div class="bg-light border rounded p-3 text-break">
+                            <i id="mover-elemento-icono"></i>
+                            <span id="mover-elemento-nombre"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            Ubicación actual
+                        </label>
+                        <div class="bg-light border rounded p-3 text-break">
+                            <i class="fa-solid fa-folder text-warning me-2"></i>
+                            <span id="mover-elemento-origen"></span>
+                        </div>
+                    </div>
+
+                    <label class="form-label fw-semibold">
+                        Carpeta destino
+                    </label>
+
+                    <div class="border rounded">
+
+                        <div class="d-flex align-items-center gap-2 p-2 border-bottom bg-light">
+                            <button type="button" id="mover-elemento-regresar" class="btn btn-sm btn-outline-secondary" title="Subir un nivel" disabled>
+                                <i class="fa-solid fa-arrow-up"></i>
+                            </button>
+                            <span id="mover-elemento-destino"
+                                  class="small fw-semibold text-break">
+                            </span>
+                        </div>
+                        <div id="mover-elemento-carpetas" class="list-group list-group-flush overflow-auto" style="max-height: 240px;"></div>
+
+                    </div>
+                    <div class="form-text">
+                        Navega hasta la carpeta donde deseas mover el elemento.
+                    </div>
+                    <div id="mover-elemento-error" class="alert alert-danger d-none mt-3 mb-0" role="alert"></div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+
+                    <button type="submit" class="btn btn-warning" id="btnConfirmarMoverElemento" disabled>
+                        <i class="fa-solid fa-arrow-right-arrow-left me-1"></i>
+                        Mover aquí
+                    </button>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
 
 @section scripts {
     <script src="~/Scripts/Contenido/BibliotecaMultimedia.js"></script>

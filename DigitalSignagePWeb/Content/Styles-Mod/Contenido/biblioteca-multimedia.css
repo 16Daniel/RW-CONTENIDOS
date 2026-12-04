@@ -513,6 +513,34 @@ body.app #modalCargasMultimedia .biblioteca-row-action {
     font-size: 13px;
 }
 
+.contenedor-ubicacion-file {
+    min-width: 0;
+    max-width: 100%;
+    background-color: bisque;
+    border-radius: 11px;
+    border: 1px solid #f7d9b5;
+    font-size: 12px;
+    padding-left: 7px;
+    padding-right: 7px;
+}
+
+/* Botón para regresar al nivel superior en el modal Mover elemento. */
+#modalMoverElemento #mover-elemento-regresar:not(:disabled):hover {
+    background-color: #fff5d9;
+    border-color: #ffcc66;
+    color: #a66a00;
+}
+
+    #modalMoverElemento #mover-elemento-regresar:not(:disabled):hover i {
+        animation: bibliotecaIconVibrate 0.12s linear 3;
+    }
+
+@media (prefers-reduced-motion: reduce) {
+    #modalMoverElemento #mover-elemento-regresar:hover i {
+        animation: none;
+    }
+}
+
 /* Iconos de las tarjetas de cargas multimedia */
 #modalCargasMultimedia .biblioteca-carga-icono .imagen {
     color: #79a9a3;
@@ -559,6 +587,120 @@ body.app #modalCargasMultimedia .biblioteca-row-action {
     width: 100%;
     height: 100%;
     object-fit: contain;
+}
+
+/* Miniaturas persistentes del explorador multimedia. */
+body.app #biblioteca-multimedia .biblioteca-miniatura-contenedor {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 6px;
+    flex-shrink: 0;
+}
+
+/* Miniaturas en la vista de tarjetas. */
+body.app #biblioteca-multimedia .biblioteca-item .biblioteca-miniatura-contenedor {
+    display: flex;
+    width: 100%;
+    max-width: 140px;
+    height: 90px;
+    margin: 0 auto 10px;
+}
+
+body.app #biblioteca-multimedia .biblioteca-miniatura-contenedor .biblioteca-item-icon {
+    margin: 0;
+}
+
+/* Miniaturas en la vista de lista. */
+body.app #biblioteca-multimedia .biblioteca-row-name .biblioteca-miniatura-contenedor {
+    width: 64px;
+    height: 36px;
+}
+
+/* Conservar la proporción original sin recortar contenido. */
+body.app #biblioteca-multimedia .biblioteca-miniatura {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 6px;
+    pointer-events: none;
+}
+
+/* Mantener el icono visible mientras se descarga la miniatura. */
+body.app #biblioteca-multimedia .biblioteca-miniatura-pendiente {
+    opacity: 0;
+}
+
+/* ========================================================
+   MODAL DE VISTA PREVIA MULTIMEDIA
+   ======================================================== */
+
+#modalVistaPreviaMultimedia .modal-content {
+    border: 0;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+#modalVistaPreviaMultimedia .biblioteca-preview-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background-color: #fff5d9;
+    color: #a66a00;
+    font-size: 20px;
+    flex-shrink: 0;
+}
+
+#modalVistaPreviaMultimedia .biblioteca-preview-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 220px;
+    background-color: #17191d;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+#modalVistaPreviaMultimedia .biblioteca-preview-media {
+    display: block;
+    width: 100%;
+    max-height: 60vh;
+    object-fit: contain;
+    margin: 0 auto;
+}
+
+#modalVistaPreviaMultimedia .biblioteca-preview-audio {
+    padding: 35px 20px;
+    text-align: center;
+    color: #fff;
+}
+
+#modalVistaPreviaMultimedia .biblioteca-preview-audio-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    background-color: #30343b;
+    color: #eeb333;
+    font-size: 36px;
+    margin-bottom: 24px;
+}
+
+#modalVistaPreviaMultimedia audio {
+    display: block;
+    width: 100%;
+    max-width: 600px;
+    margin: 0 auto;
 }
 
 /* Media Query's */

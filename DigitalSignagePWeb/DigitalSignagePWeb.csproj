@@ -160,6 +160,7 @@
     <Compile Include="Services\Multimedia\MultimediaReconciliationService.cs" />
     <Compile Include="Services\Multimedia\MultimediaStorageService.cs" />
     <Compile Include="Services\Multimedia\MultimediaTechnicalConfigurationService.cs" />
+    <Compile Include="Services\Multimedia\MultimediaThumbnailService.cs" />
     <Compile Include="Services\Multimedia\MultimediaUploadService.cs" />
     <Compile Include="Services\Multimedia\MultimediaValidationService.cs" />
     <Compile Include="Services\Security\RsaSignatureService.cs" />

@@ -15,6 +15,7 @@ namespace DigitalSignagePWeb.Services.Multimedia
         public string MediaPath { get; }
         public string StagingPath { get; }
         public string LogsPath { get; }
+        public string ThumbnailsPath { get; }
         public string FFmpegPath { get; }
         public string FFprobePath { get; }
 
@@ -42,6 +43,7 @@ namespace DigitalSignagePWeb.Services.Multimedia
         /// </summary>
         public int BitrateWindowSeconds { get; }
 
+
         /// <summary>
         /// Obtiene y valida las rutas, tiempos máximos de ejecución
         /// y límites de concurrencia configurados en Web.config.
@@ -55,7 +57,6 @@ namespace DigitalSignagePWeb.Services.Multimedia
 
             // Obtener los tiempos máximos de ejecución.
             AnalysisTimeoutSeconds = ObtenerConfiguracionEntera("Multimedia:AnalysisTimeoutSeconds");
-
             ProcessingTimeoutSeconds = ObtenerConfiguracionEntera("Multimedia:ProcessingTimeoutSeconds");
 
             // Obtener el límite de procesos simultáneos.
@@ -68,6 +69,7 @@ namespace DigitalSignagePWeb.Services.Multimedia
             MediaPath = Path.Combine(StoragePath, "media");
             StagingPath = Path.Combine(StoragePath, "staging");
             LogsPath = Path.Combine(StoragePath, "logs");
+            ThumbnailsPath = Path.Combine(StoragePath, "thumbnails");
 
             // Validar la disponibilidad de directorios y ejecutables.
             ValidarConfiguracion();

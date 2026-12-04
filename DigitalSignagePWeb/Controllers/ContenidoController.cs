@@ -88,6 +88,84 @@ namespace DigitalSignagePWeb.Controllers
         }
 
         /// <summary>
+        /// Busca archivos y carpetas en toda la Biblioteca Multimedia,
+        /// aplicando filtros opcionales mediante SQL Server.
+        /// </summary>
+        /// <param name="busqueda">Nombre parcial o ruta lógica.</param>
+        /// <param name="id_tipo_elemento">Tipo de elemento opcional.</param>
+        /// <param name="id_tipo_archivo">Tipo multimedia opcional.</param>
+        /// <param name="id_formato_archivo">Formato multimedia opcional.</param>
+        /// <returns>Resultados de la búsqueda en formato JSON.</returns>
+        [HttpGet]
+        [Authorize]
+        public JsonResult BuscarContenidoBiblioteca(string busqueda = null, int? id_tipo_elemento = null, int? id_tipo_archivo = null, int? id_formato_archivo = null)
+        {
+            try
+            {
+                busqueda = string.IsNullOrWhiteSpace(busqueda) ? null : busqueda.Trim();
+
+                if (busqueda != null && busqueda.Length > 500)
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = "La búsqueda no puede superar los 500 caracteres."
+                    }, JsonRequestBehavior.AllowGet);
+                }
+
+                var parametros = new Dictionary<string, string>
+                {
+                    { "busqueda", busqueda },
+                    { "id_tipo_elemento", id_tipo_elemento?.ToString() },
+                    { "id_tipo_archivo", id_tipo_archivo?.ToString() },
+                    { "id_formato_archivo", id_formato_archivo?.ToString() },
+                    { "max_resultados", "500" }
+                };
+
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCBibliotecaBuscarContenido,
+                    parametros
+                );
+
+                if (string.IsNullOrWhiteSpace(resultado))
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = "El procedimiento no devolvió una respuesta."
+                    }, JsonRequestBehavior.AllowGet);
+                }
+
+                if (resultado.StartsWith(
+                    "Error:", StringComparison.OrdinalIgnoreCase))
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = resultado
+                    }, JsonRequestBehavior.AllowGet);
+                }
+
+                var datos = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Data = datos,
+                    LimiteAlcanzado = datos != null && datos.Count >= 500
+                }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {        
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message
+                }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        /// <summary>
         /// Obtiene los niveles de navegación de una carpeta.
         /// </summary>
         /// <param name="id_carpeta">
@@ -397,8 +475,161 @@ namespace DigitalSignagePWeb.Controllers
             }
         }
 
-       
-        // Eliminar esto
+        /// <summary>
+        /// Modifica el nombre visible de un archivo multimedia,
+        /// conservando su extensión, almacenamiento físico y relaciones.
+        /// </summary>
+        /// <param name="id_archivo">Identificador del archivo multimedia.</param>
+        /// <param name="nuevo_nombre">Nuevo nombre incluyendo su extensión.</param>
+        /// <returns>Resultado de la operación en formato JSON.</returns>
+        [HttpPost]
+        [Authorize]
+        public JsonResult RenombrarArchivo(long id_archivo, string nuevo_nombre)
+        {
+            try
+            {
+                // Validar la sesión del usuario.
+                if (!int.TryParse(Convert.ToString(Session["id_usuario"]), out int idUsuario) || idUsuario <= 0)
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = "La sesión del usuario no es válida."
+                    });
+                }
+
+                // Validar el identificador del archivo.
+                if (!ModelState.IsValid || id_archivo <= 0)
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = "El identificador del archivo no es válido."
+                    });
+                }
+
+                // Validar el nuevo nombre.
+                nuevo_nombre = nuevo_nombre?.Trim();
+
+                if (string.IsNullOrWhiteSpace(nuevo_nombre))
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = "El nombre del archivo es obligatorio."
+                    });
+                }
+
+                if (nuevo_nombre.Length > 255)
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = "El nombre no puede exceder 255 caracteres."
+                    });
+                }
+
+                if (nuevo_nombre.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = "El nombre contiene caracteres no permitidos."
+                    });
+                }
+
+                // Validar que exista un nombre y una extensión.
+                if (string.IsNullOrWhiteSpace(Path.GetFileNameWithoutExtension(nuevo_nombre)) || string.IsNullOrWhiteSpace(Path.GetExtension(nuevo_nombre)))
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = "El archivo debe contener un nombre y una extensión válida."
+                    });
+                }
+
+                // Preparar los parámetros del procedimiento almacenado.
+                var parametros = new Dictionary<string, string>
+                {
+                    { "id_archivo", id_archivo.ToString() },
+                    { "nuevo_nombre", nuevo_nombre },
+                    { "id_usuario", idUsuario.ToString() }
+                };
+
+                // Ejecutar el renombrado del archivo.
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCBibliotecaRenombrarArchivos,
+                    parametros
+                );
+
+                // Validar la respuesta de SQL Server.
+                if (string.IsNullOrWhiteSpace(resultado))
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = "SQL Server no devolvió información sobre el archivo."
+                    });
+                }
+
+                if (resultado.StartsWith(
+                        "Error:", StringComparison.OrdinalIgnoreCase))
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = resultado
+                    });
+                }
+
+                // Interpretar los datos del archivo actualizado.
+                var registros = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                if (registros == null || registros.Count != 1)
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = "SQL Server no devolvió un resultado válido."
+                    });
+                }
+
+                var archivo = registros[0];
+
+                // Verificar que el resultado corresponda al archivo solicitado.
+                if (!archivo.ContainsKey("id_archivo") || !long.TryParse(Convert.ToString(archivo["id_archivo"]), out long idArchivoResultado) || idArchivoResultado != id_archivo)
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = "El identificador del archivo devuelto no coincide con el solicitado."
+                    });
+                }
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Message = "Archivo renombrado correctamente.",
+                    Data = archivo
+                });
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = HttpContext.IsDebuggingEnabled
+                        ? ex.Message
+                        : "No fue posible renombrar el archivo.",
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+                });
+            }
+        }
+
         /// <summary>
         /// Ejecuta las pruebas de validación técnica multimedia
         /// utilizando las configuraciones vigentes de SQL Server.
@@ -764,7 +995,747 @@ namespace DigitalSignagePWeb.Controllers
             }
         }
 
+        /// <summary>
+        /// Recupera o genera la miniatura persistente de un archivo
+        /// multimedia disponible en la Biblioteca Multimedia.
+        /// </summary>
+        /// <param name="id_archivo">
+        /// Identificador del archivo multimedia.
+        /// </param>
+        /// <returns>
+        /// Miniatura JPEG o resultado detallado del error.
+        /// </returns>
+        [HttpGet]
+        [Authorize]
+        public async Task<ActionResult> ObtenerMiniaturaMultimedia(long id_archivo)
+        {
+            try
+            {
+                // Validar la sesión del usuario.
+                if (!int.TryParse(Convert.ToString(Session["id_usuario"]), out int idUsuario) || idUsuario <= 0)
+                {
+                    Response.StatusCode = 401;
+                    Response.SuppressFormsAuthenticationRedirect = true;
 
+                    throw new UnauthorizedAccessException(
+                        "No se encontró un usuario válido en la sesión.");
+                }
+
+                // Validar el identificador recibido.
+                if (!ModelState.IsValidField("id_archivo") || id_archivo <= 0)
+                {
+                    Response.StatusCode = 400;
+
+                    throw new ArgumentException(
+                        "El identificador del archivo no es válido.");
+                }
+
+                // Consultar la información registrada del archivo.
+                var parametros = new Dictionary<string, string>
+                {
+                    { "id_archivo", id_archivo.ToString() }
+                };
+
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCBibliotecaObtenerDetalleArchivo,
+                    parametros
+                );
+
+                // Validar la respuesta de SQL Server.
+                if (string.IsNullOrWhiteSpace(resultado))
+                {
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió información del archivo.");
+                }
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(resultado);
+                }
+
+                var registros = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                if (registros == null || registros.Count != 1)
+                {
+                    Response.StatusCode = 404;
+
+                    throw new InvalidOperationException(
+                        "No se encontró el archivo multimedia solicitado.");
+                }
+
+                var archivo = registros[0];
+
+                // Confirmar que el registro corresponde al archivo solicitado.
+                if (!archivo.ContainsKey("id_archivo") || !long.TryParse(Convert.ToString(archivo["id_archivo"]), out long idArchivoResultado) || idArchivoResultado != id_archivo)
+                {
+                    throw new InvalidOperationException(
+                        "El identificador devuelto no coincide con el solicitado.");
+                }
+
+                string tipoArchivo = Convert.ToString(archivo["tipo_archivo"]);
+                string nombreFisico = Convert.ToString(archivo["nombre_fisico"]);
+
+                // Generar miniaturas exclusivamente para imágenes y videos.
+                if (!string.Equals(tipoArchivo, "IMAGEN", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(tipoArchivo, "VIDEO", StringComparison.OrdinalIgnoreCase))
+                {
+                    Response.StatusCode = 400;
+
+                    throw new InvalidOperationException(
+                        $"El tipo de archivo '{tipoArchivo}' no admite miniaturas.");
+                }
+
+                if (string.IsNullOrWhiteSpace(nombreFisico))
+                {
+                    throw new InvalidOperationException(
+                        "El archivo no tiene un nombre físico registrado.");
+                }
+
+                // Inicializar únicamente los servicios requeridos.
+                var configuration = new MultimediaConfiguration();
+
+                var storageService = new MultimediaStorageService(configuration);
+
+                var processService = new MultimediaProcessService(configuration);
+
+                var thumbnailService = new MultimediaThumbnailService(configuration, storageService, processService);
+
+                // Recuperar o generar la miniatura persistente.
+                string rutaMiniatura = await thumbnailService.ObtenerMiniaturaAsync(nombreFisico);
+
+                // Entregar directamente el archivo JPEG.
+                return File(rutaMiniatura, "image/jpeg");
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                if (Response.StatusCode < 400)
+                {
+                    Response.StatusCode = 500;
+                }
+
+                Response.TrySkipIisCustomErrors = true;
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = HttpContext.IsDebuggingEnabled
+                        ? ex.Message
+                        : "No fue posible recuperar la miniatura multimedia.",
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        /// <summary>
+        /// Permite visualizar y reproducir archivos multimedia originales,
+        /// utilizando transferencias parciales HTTP Range cuando se soliciten.
+        /// </summary>
+        /// <param name="id_archivo">
+        /// Identificador del archivo multimedia registrado.
+        /// </param>
+        /// <returns>
+        /// Contenido multimedia completo, parcial o resultado del error.
+        /// </returns>
+        [HttpGet]
+        [Authorize]
+        public ActionResult ObtenerVistaPreviaMultimedia(long id_archivo)
+        {
+            try
+            {
+                // Validar la sesión del usuario.
+                if (!int.TryParse(Convert.ToString(Session["id_usuario"]), out int idUsuario) || idUsuario <= 0)
+                {
+                    Response.StatusCode = 401;
+                    Response.SuppressFormsAuthenticationRedirect = true;
+
+                    throw new UnauthorizedAccessException(
+                        "No se encontró un usuario válido en la sesión.");
+                }
+
+                // Validar el identificador solicitado.
+                if (!ModelState.IsValidField("id_archivo") || id_archivo <= 0)
+                {
+                    Response.StatusCode = 400;
+
+                    throw new ArgumentException("El identificador del archivo no es válido.");
+                }
+
+                // Consultar la información registrada del archivo.
+                var parametros = new Dictionary<string, string>
+                {
+                    { "id_archivo", id_archivo.ToString() }
+                };
+
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCBibliotecaObtenerDetalleArchivo,
+                    parametros
+                );
+
+                if (string.IsNullOrWhiteSpace(resultado))
+                {
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió información del archivo.");
+                }
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(resultado);
+                }
+
+                var registros = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                if (registros == null || registros.Count != 1)
+                {
+                    Response.StatusCode = 404;
+
+                    throw new InvalidOperationException(
+                        "No se encontró el archivo multimedia solicitado.");
+                }
+
+                var archivo = registros[0];
+
+                // Confirmar que el registro corresponde al archivo solicitado.
+                if (!archivo.ContainsKey("id_archivo") || !long.TryParse(Convert.ToString(archivo["id_archivo"]), out long idArchivoResultado) || idArchivoResultado != id_archivo)
+                {
+                    throw new InvalidOperationException(
+                        "El identificador devuelto no coincide con el solicitado.");
+                }
+
+                string tipoArchivo = Convert.ToString(archivo["tipo_archivo"]).Trim().ToUpperInvariant();
+
+                string nombreFisico = Convert.ToString(archivo["nombre_fisico"]);
+
+                string mimeType = Convert.ToString(archivo["mime_type"]).Trim().ToLowerInvariant();
+
+                // Validar los formatos compatibles con la reproducción web.
+                bool formatoValido = (tipoArchivo == "IMAGEN" && (mimeType == "image/jpeg" || mimeType == "image/png")) || (tipoArchivo == "VIDEO" && mimeType == "video/mp4") || (tipoArchivo == "AUDIO" && mimeType == "audio/mpeg");
+
+                if (!formatoValido)
+                {
+                    Response.StatusCode = 415;
+
+                    throw new InvalidOperationException(
+                        $"El formato '{mimeType}' no admite vista previa.");
+                }
+
+                // Resolver la ubicación física mediante el servicio existente.
+                var configuration = new MultimediaConfiguration();
+
+                var storageService = new MultimediaStorageService(configuration);
+
+                string rutaArchivo = storageService.ObtenerRutaDefinitiva(nombreFisico);
+
+                var informacionArchivo = new FileInfo(rutaArchivo);
+
+                if (!informacionArchivo.Exists)
+                {
+                    Response.StatusCode = 404;
+
+                    throw new FileNotFoundException(
+                        "No se encontró el archivo multimedia original.");
+                }
+
+                long tamanioArchivo = informacionArchivo.Length;
+
+                if (tamanioArchivo <= 0)
+                {
+                    throw new IOException(
+                        "El archivo multimedia se encuentra vacío.");
+                }
+
+                // Determinar el segmento solicitado por el navegador.
+                long inicio = 0;
+                long fin = tamanioArchivo - 1;
+
+                string rango = Request.Headers["Range"];
+
+                bool respuestaParcial = false;
+
+                // Procesar rangos individuales. Los rangos múltiples
+                // se atienden mediante una respuesta completa.
+                if (!string.IsNullOrWhiteSpace(rango) && string.IsNullOrWhiteSpace(Request.Headers["If-Range"]) && rango.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase) && !rango.Contains(","))
+                {
+                    respuestaParcial = ObtenerRangoMultimedia(rango, tamanioArchivo, out inicio, out fin);
+
+                    if (!respuestaParcial)
+                    {
+                        Response.StatusCode = 416;
+                        Response.TrySkipIisCustomErrors = true;
+
+                        Response.AddHeader("Content-Range", $"bytes */{tamanioArchivo}");
+
+                        return new EmptyResult();
+                    }
+                }
+
+                long longitud = fin - inicio + 1;
+
+                // Preparar la respuesta sin almacenar el archivo
+                // completo en la memoria administrada del servidor.
+                Response.BufferOutput = true;
+                Response.ContentType = mimeType;
+
+                Response.AddHeader("Accept-Ranges", "bytes");
+                Response.AddHeader("Content-Disposition", "inline");
+                Response.AddHeader("X-Content-Type-Options", "nosniff");
+                Response.AddHeader("Content-Length", longitud.ToString());
+
+                if (respuestaParcial)
+                {
+                    Response.StatusCode = 206;
+
+                    Response.AddHeader("Content-Range", $"bytes {inicio}-{fin}/{tamanioArchivo}");
+                }
+                else
+                {
+                    Response.StatusCode = 200;
+                }
+
+                // Transferir únicamente el segmento solicitado,
+                // utilizando un búfer de tamaño fijo de 64 KB.
+                const int tamanioBuffer = 64 * 1024;
+
+                using (var stream = new FileStream(rutaArchivo, FileMode.Open, FileAccess.Read, FileShare.Read, tamanioBuffer))
+                {
+                    stream.Seek(inicio, SeekOrigin.Begin);
+
+                    byte[] buffer = new byte[tamanioBuffer];
+
+                    long bytesRestantes = longitud;
+
+                    while (bytesRestantes > 0)
+                    {
+                        // Detener la transferencia si el cliente se desconecta.
+                        if (!Response.IsClientConnected)
+                        {
+                            break;
+                        }
+
+                        int bytesSolicitados = (int)Math.Min(buffer.Length, bytesRestantes);
+
+                        int bytesLeidos = stream.Read(buffer, 0, bytesSolicitados);
+
+                        if (bytesLeidos == 0)
+                        {
+                            throw new EndOfStreamException(
+                                "El archivo terminó antes de completar el rango solicitado.");
+                        }
+
+                        Response.OutputStream.Write(buffer, 0, bytesLeidos);
+
+                        bytesRestantes -= bytesLeidos;
+                    }
+                }
+
+                return new EmptyResult();
+            }
+            catch (HttpException ex) when (ex.ErrorCode == unchecked((int)0x800703E3) || ex.ErrorCode == unchecked((int)0x800704CD))
+            {
+                // El cliente canceló la transferencia multimedia.
+                // Puede ocurrir al cambiar la posición de reproducción
+                // o al cerrar el reproductor.
+                Trace.TraceInformation(
+                    $"Transferencia multimedia cancelada por el cliente. " +
+                    $"Archivo: {id_archivo}. " +
+                    $"Código: 0x{ex.ErrorCode:X8}");
+
+                return new EmptyResult();
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                // Si la transferencia ya comenzó, no intentar agregar
+                // una respuesta JSON al contenido multimedia.
+                if (Response.HeadersWritten)
+                {
+                    throw;
+                }
+
+                Response.Clear();
+                Response.ClearHeaders();
+                Response.BufferOutput = true;
+
+                if (Response.StatusCode < 400)
+                {
+                    Response.StatusCode = 500;
+                }
+
+                Response.TrySkipIisCustomErrors = true;
+                Response.SuppressFormsAuthenticationRedirect = true;
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = HttpContext.IsDebuggingEnabled
+                        ? ex.Message
+                        : "No fue posible recuperar el archivo multimedia.",
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        /// <summary>
+        /// Interpreta y valida un rango individual de bytes solicitado
+        /// mediante el encabezado HTTP Range.
+        /// </summary>
+        /// <param name="rango">Encabezado HTTP Range.</param>
+        /// <param name="tamanioArchivo">Tamaño total del archivo.</param>
+        /// <param name="inicio">Posición inicial del segmento.</param>
+        /// <param name="fin">Posición final inclusiva del segmento.</param>
+        /// <returns>
+        /// True cuando el rango solicitado es válido.
+        /// </returns>
+        private static bool ObtenerRangoMultimedia(string rango, long tamanioArchivo, out long inicio, out long fin)
+        {
+            inicio = 0;
+            fin = tamanioArchivo - 1;
+
+            if (tamanioArchivo <= 0 || string.IsNullOrWhiteSpace(rango) || !rango.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            string[] limites = rango.Substring(6).Trim().Split('-');
+
+            if (limites.Length != 2)
+            {
+                return false;
+            }
+
+            // Rango de sufijo: bytes=-500.
+            // Solicita los últimos 500 bytes del archivo.
+            if (string.IsNullOrWhiteSpace(limites[0]))
+            {
+                if (!long.TryParse(limites[1], out long cantidad) ||
+                    cantidad <= 0)
+                {
+                    return false;
+                }
+
+                inicio = tamanioArchivo - Math.Min(cantidad, tamanioArchivo);
+
+                return true;
+            }
+
+            // Validar la posición inicial.
+            if (!long.TryParse(limites[0], out inicio) || inicio < 0 || inicio >= tamanioArchivo)
+            {
+                return false;
+            }
+
+            // Rango abierto: bytes=500-.
+            // Solicita desde la posición indicada hasta el final.
+            if (string.IsNullOrWhiteSpace(limites[1]))
+            {
+                return true;
+            }
+
+            // Rango cerrado: bytes=500-999.
+            if (!long.TryParse(limites[1], out fin) || fin < inicio)
+            {
+                return false;
+            }
+
+            fin = Math.Min(fin, tamanioArchivo - 1);
+
+            return true;
+        }
+
+        /// <summary>
+        /// Permite descargar el archivo multimedia original conservando
+        /// su nombre registrado y extensión, mediante transferencia física.
+        /// </summary>
+        /// <param name="id_archivo">
+        /// Identificador del archivo multimedia.
+        /// </param>
+        /// <returns>
+        /// Archivo original para descarga o resultado detallado del error.
+        /// </returns>
+        [HttpGet]
+        [Authorize]
+        public ActionResult DescargarArchivoMultimedia(long id_archivo)
+        {
+            try
+            {
+                // Validar la sesión del usuario.
+                if (!int.TryParse(Convert.ToString(Session["id_usuario"]), out int idUsuario) || idUsuario <= 0)
+                {
+                    Response.StatusCode = 401;
+                    Response.SuppressFormsAuthenticationRedirect = true;
+
+                    throw new UnauthorizedAccessException(
+                        "No se encontró un usuario válido en la sesión.");
+                }
+
+                // Validar el identificador solicitado.
+                if (!ModelState.IsValidField("id_archivo") || id_archivo <= 0)
+                {
+                    Response.StatusCode = 400;
+
+                    throw new ArgumentException(
+                        "El identificador del archivo no es válido.");
+                }
+
+                // Consultar la información registrada del archivo.
+                var parametros = new Dictionary<string, string>
+                {
+                    { "id_archivo", id_archivo.ToString() }
+                };
+
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCBibliotecaObtenerDetalleArchivo,
+                    parametros
+                );
+
+                // Validar la respuesta de SQL Server.
+                if (string.IsNullOrWhiteSpace(resultado))
+                {
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió información del archivo.");
+                }
+
+                if (resultado.StartsWith(
+                    "Error:", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(resultado);
+                }
+
+                var registros = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                if (registros == null || registros.Count != 1)
+                {
+                    Response.StatusCode = 404;
+
+                    throw new InvalidOperationException(
+                        "No se encontró el archivo multimedia solicitado.");
+                }
+
+                var archivo = registros[0];
+
+                // Confirmar que el registro corresponde al archivo solicitado.
+                if (!archivo.ContainsKey("id_archivo") || !long.TryParse(Convert.ToString(archivo["id_archivo"]), out long idArchivoResultado) || idArchivoResultado != id_archivo)
+                {
+                    throw new InvalidOperationException(
+                        "El identificador devuelto no coincide con el solicitado.");
+                }
+
+                // Recuperar el nombre lógico y el nombre físico.
+                string nombreArchivo = Convert.ToString(archivo["nombre"]);
+                string nombreFisico = Convert.ToString(archivo["nombre_fisico"]);
+
+                if (string.IsNullOrWhiteSpace(nombreArchivo) ||
+                    string.IsNullOrWhiteSpace(nombreFisico))
+                {
+                    throw new InvalidOperationException(
+                        "El archivo no tiene nombres válidos registrados.");
+                }
+
+                // Validar el nombre que recibirá el navegador.
+                if (nombreArchivo.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || nombreArchivo == "." || nombreArchivo == "..")
+                {
+                    throw new InvalidOperationException(
+                        "El nombre registrado del archivo no es válido.");
+                }
+
+                // Resolver la ubicación física mediante el servicio existente.
+                var configuration = new MultimediaConfiguration();
+
+                var storageService = new MultimediaStorageService(configuration);
+
+                string rutaArchivo = storageService.ObtenerRutaDefinitiva(nombreFisico);
+
+                var informacionArchivo = new FileInfo(rutaArchivo);
+
+                if (!informacionArchivo.Exists)
+                {
+                    Response.StatusCode = 404;
+
+                    throw new FileNotFoundException(
+                        "No se encontró el archivo multimedia original.");
+                }
+
+                if (informacionArchivo.Length <= 0)
+                {
+                    throw new IOException(
+                        "El archivo multimedia se encuentra vacío.");
+                }
+
+                // Evitar almacenar la respuesta completa en memoria.
+                Response.BufferOutput = false;
+
+                Response.AddHeader("X-Content-Type-Options", "nosniff");
+
+                // Delegar la transferencia física a ASP.NET MVC.
+                // El nombre de descarga se establece mediante Content-Disposition.
+                return File(rutaArchivo, "application/octet-stream", nombreArchivo
+                );
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                if (Response.StatusCode < 400)
+                {
+                    Response.StatusCode = 500;
+                }
+
+                Response.TrySkipIisCustomErrors = true;
+                Response.SuppressFormsAuthenticationRedirect = true;
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = HttpContext.IsDebuggingEnabled
+                        ? ex.Message
+                        : "No fue posible descargar el archivo multimedia.",
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        /// <summary>
+        /// Cambia la ubicación lógica de un archivo o carpeta,
+        /// conservando su identidad, contenido y almacenamiento físico.
+        /// </summary>
+        /// <param name="id_elemento">Identificador del elemento.</param>
+        /// <param name="tipo_elemento">ARCHIVO o CARPETA.</param>
+        /// <param name="id_carpeta_destino">Identificador del destino; NULL representa la raíz.</param>
+        /// <returns>Resultado de la operación en formato JSON.</returns>
+        [HttpPost]
+        [Authorize]
+        public JsonResult MoverElemento(long id_elemento, string tipo_elemento, int? id_carpeta_destino)
+        {
+            try
+            {
+                // Validar la sesión del usuario.
+                if (!int.TryParse(Convert.ToString(Session["id_usuario"]), out int idUsuario) || idUsuario <= 0)
+                {
+                    throw new UnauthorizedAccessException(
+                        "La sesión del usuario no es válida.");
+                }
+
+                // Validar los parámetros recibidos.
+                if (!ModelState.IsValid || id_elemento <= 0)
+                {
+                    throw new ArgumentException(
+                        "El identificador del elemento o del destino no es válido.");
+                }
+
+                tipo_elemento = tipo_elemento?.Trim().ToUpperInvariant();
+
+                if (tipo_elemento != "ARCHIVO" && tipo_elemento != "CARPETA")
+                {
+                    throw new ArgumentException(
+                        "El tipo de elemento no es válido.");
+                }
+
+                bool esCarpeta = tipo_elemento == "CARPETA";
+
+                if (id_carpeta_destino.HasValue && id_carpeta_destino.Value <= 0)
+                {
+                    throw new ArgumentException(
+                        "La carpeta destino no es válida.");
+                }
+
+                if (esCarpeta && id_elemento > int.MaxValue)
+                {
+                    throw new ArgumentException(
+                        "El identificador de la carpeta no es válido.");
+                }
+
+                if (esCarpeta && id_elemento == id_carpeta_destino)
+                {
+                    throw new ArgumentException(
+                        "No es posible mover una carpeta dentro de sí misma.");
+                }
+
+                // Seleccionar el procedimiento y parámetro correspondientes.
+                string procedimiento = esCarpeta ? AccesoDatos.GCBibliotecaMoverCarpetas : AccesoDatos.GCBibliotecaMoverArchivos;
+
+                string parametroId = esCarpeta ? "id_carpeta" : "id_archivo";
+
+                var parametros = new Dictionary<string, string>
+                {
+                    { parametroId, id_elemento.ToString() },
+                    { "id_carpeta_destino", id_carpeta_destino?.ToString() },
+                    { "id_usuario", idUsuario.ToString() }
+                };
+
+                // Ejecutar el movimiento mediante ADO.NET.
+                string resultado = AccesoDatos.ExecuteProcedure(procedimiento, parametros
+                );
+
+                if (string.IsNullOrWhiteSpace(resultado))
+                {
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió información sobre el movimiento.");
+                }
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                {
+                    return Json(new
+                    {
+                        Status = "ERROR",
+                        Message = resultado
+                    });
+                }
+
+                // Validar el registro actualizado.
+                var registros = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                if (registros == null || registros.Count != 1)
+                {
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió un resultado válido.");
+                }
+
+                var elemento = registros[0];
+
+                if (!elemento.TryGetValue(parametroId, out object identificador) || !long.TryParse(Convert.ToString(identificador), out long idResultado) || idResultado != id_elemento)
+                {
+                    throw new InvalidOperationException(
+                        "El identificador devuelto no coincide con el solicitado.");
+                }
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Message = esCarpeta
+                        ? "Carpeta movida correctamente."
+                        : "Archivo movido correctamente.",
+                    Data = elemento
+                });
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = HttpContext.IsDebuggingEnabled ||
+                              ex is ArgumentException ||
+                              ex is UnauthorizedAccessException
+                        ? ex.Message
+                        : "No fue posible mover el elemento.",
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+                });
+            }
+        }
 
         #endregion
     }

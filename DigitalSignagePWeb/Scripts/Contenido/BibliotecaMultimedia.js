@@ -86,6 +86,27 @@ class BibliotecaMultimedia {
         this.temporizadorActualizacion = null;
 
         this.navegandoCarpeta = false;
+
+        // Control de actualización periódica de la Biblioteca Multimedia.
+        this.autoRefreshTimer = null;
+        this.autoRefreshIntervalo = 20000;
+
+        this.modalVistaPreviaMultimedia = null;
+
+        this.renombrandoArchivo = false;
+        this.archivoRenombrar = null;
+        this.modalRenombrarArchivo = null;
+
+        this.elementoMover = null;
+        this.modalMoverElemento = null;
+        this.rutaDestinoMover = [];
+        this.operacionMoverActiva = false;
+
+        // Control de búsquedas globales.
+        this.temporizadorBusqueda = null;
+        this.solicitudBusqueda = null;
+        this.busquedaGlobal = false;
+        this.limiteBusquedaAlcanzado = false;
     }
 
     /** Inicializa el explorador y registra sus eventos. */
@@ -94,6 +115,9 @@ class BibliotecaMultimedia {
 
         await this.obtenerFormatosMultimedia();
         await this.cargarContenido();
+
+        // Automatizacion de refresh a pantalla
+        this.iniciarActualizacionAutomatica();
     }
 
     // ========================================================
@@ -101,92 +125,138 @@ class BibliotecaMultimedia {
     // ========================================================
 
     /**
-     * Consulta el contenido y la ruta de navegación de una carpeta.
-     * @param {number} id Identificador de la carpeta.
-     * @param {boolean} silencioso Indica si la actualización se
-     * realiza en segundo plano, conservando la navegación actual.
-     */
-    async cargarContenido(id = this.idCarpetaActual, silencioso = false) {
+    * Obtiene los filtros seleccionados para la búsqueda global.
+    * Los filtros sin selección se envían como NULL.
+    * @returns {Object} Parámetros de búsqueda.
+    */
+    obtenerFiltrosBusqueda() {
+
+        const busqueda = $('#biblioteca-buscar').val().trim();
+        const tipo = $('#biblioteca-tipo').val();
+
+        const tiposArchivo = {
+            video: 1,
+            imagen: 2,
+            audio: 3
+        };
+
+        return {
+            busqueda: busqueda || null,
+            id_tipo_elemento: tipo === 'carpeta' ? 1 : null,
+            id_tipo_archivo: tiposArchivo[tipo] ?? null,
+            id_formato_archivo: null
+        };
+    }
+
+    /**
+    * Consulta el contenido de una carpeta o realiza una búsqueda global.
+    * Conserva la navegación, selección y actualización automática.
+    * @param {number} id Identificador de la carpeta.
+    * @param {boolean} silencioso Actualización en segundo plano.
+    * @param {boolean} navegar Fuerza la navegación normal.
+    */
+    async cargarContenido(id = this.idCarpetaActual, silencioso = false, navegar = false) {
 
         if (this.consultandoContenido || this.abandonandoModulo) {
             return;
         }
 
+        const filtros = this.obtenerFiltrosBusqueda();
+        const buscar = !navegar && (
+            filtros.busqueda !== null ||
+            filtros.id_tipo_elemento !== null ||
+            filtros.id_tipo_archivo !== null
+        );
+
         this.consultandoContenido = true;
+        this.navegandoCarpeta = !silencioso && !buscar;
 
-        this.navegandoCarpeta = !silencioso;
-
-        // Consumir las actualizaciones pendientes de esta carpeta.
         const actualizacionPendiente = this.carpetasPendientesActualizar.delete(id);
-
         let consultaExitosa = false;
 
         try {
-
             if (!silencioso) {
                 Loading();
             }
 
-            const response = await $.ajax({
-                url: this.$modulo.attr('ObtenerContenidoBiblioteca'),
+            // Seleccionar el endpoint según el modo de consulta.
+            const solicitud = $.ajax({
+                url: this.$modulo.attr(buscar ? 'BuscarContenidoBiblioteca' : 'ObtenerContenidoBiblioteca'),
                 type: 'GET',
                 dataType: 'json',
                 cache: false,
-                data: {
-                    id_carpeta: id === 0 ? null : id
-                }
+                data: buscar ? filtros : { id_carpeta: id === 0 ? null : id }
             });
+
+            if (buscar) {
+                this.solicitudBusqueda = solicitud;
+            }
+
+            const response = await solicitud;
 
             if (this.abandonandoModulo) {
                 return;
             }
 
-            // Validar la respuesta del servidor.
-            if (response.Status !== 'OK') {
-                throw new Error(response.Message);
+            // Descartar respuestas cuyos filtros ya cambiaron.
+            if (!navegar && JSON.stringify(filtros) !== JSON.stringify(this.obtenerFiltrosBusqueda())) {
+                return;
             }
 
-            // Consultar la ruta únicamente durante la navegación normal.
-            const ruta = silencioso ? this.rutaCarpeta : await this.obtenerRutaCarpeta(id);
+            if (response.Status !== 'OK') {
+                Alerts.error(response.Message, 'Error al consultar la biblioteca');
+                return;
+            }
+
+            // Conservar la ubicación durante las búsquedas globales.
+            const ruta = buscar || silencioso ? this.rutaCarpeta : await this.obtenerRutaCarpeta(id);
 
             if (ruta === null || this.abandonandoModulo) {
                 return;
             }
 
-            // Conservar la selección durante una actualización automática.
+            if (!navegar && JSON.stringify(filtros) !== JSON.stringify(this.obtenerFiltrosBusqueda())) {
+                return;
+            }
+
             const claveSeleccionada = silencioso ? this.seleccionado?.clave : null;
 
             // Adaptar los registros a la estructura del explorador.
-            this.elementos = response.Data.map(item => ({
+            const elementosActualizados = response.Data.map(item => ({
                 id: item.id_elemento,
                 clave: `${item.tipo_elemento}_${item.id_elemento}`,
                 carpeta: item.id_carpeta_padre ?? 0,
                 nombre: item.nombre,
                 tipo: item.tipo_elemento === 'CARPETA' ? 'carpeta' : item.tipo_archivo.toLowerCase(),
                 tamano: this.formatearTamano(item.tamanio_bytes),
-                fecha: this.formatearFecha(
-                    item.fecha_modificacion ?? item.fecha_creacion
-                )
+                fecha: this.formatearFecha(item.fecha_modificacion ?? item.fecha_creacion),
+                rutaLogica: item.ruta_logica ?? null
             }));
 
+            const limiteAlcanzado = buscar && response.LimiteAlcanzado === true;
+
+            // Evitar reconstrucciones innecesarias del explorador.
+            if (silencioso && this.busquedaGlobal === buscar && this.limiteBusquedaAlcanzado === limiteAlcanzado && JSON.stringify(this.elementos) === JSON.stringify(elementosActualizados)) {
+                consultaExitosa = true;
+                return;
+            }
+
+            this.elementos = elementosActualizados;
             this.rutaCarpeta = ruta;
+            this.busquedaGlobal = buscar;
+            this.limiteBusquedaAlcanzado = limiteAlcanzado;
 
             if (!silencioso) {
-
-                // Limpiar la búsqueda únicamente al cambiar de ubicación.
-                if (this.idCarpetaActual !== id) {
+                // Limpiar filtros al navegar hacia una carpeta.
+                if (navegar || this.idCarpetaActual !== id) {
                     $('#biblioteca-buscar').val('');
+                    $('#biblioteca-tipo').val('todos');
                 }
 
                 this.pagina = 1;
                 this.seleccionado = null;
-
             } else {
-
-                // Recuperar el elemento seleccionado si continúa disponible.
-                this.seleccionado = this.elementos.find(item =>
-                    item.clave === claveSeleccionada
-                ) || null;
+                this.seleccionado = this.elementos.find(item => item.clave === claveSeleccionada) || null;
             }
 
             this.idCarpetaActual = id;
@@ -194,26 +264,18 @@ class BibliotecaMultimedia {
             consultaExitosa = true;
 
         } catch (error) {
-
-            if (this.abandonandoModulo) {
+            if (this.abandonandoModulo || error?.statusText === 'abort') {
                 return;
             }
 
-            const mensaje = error.responseJSON?.Message || error.message || error.responseText || error.statusText;
+            const mensaje = error?.responseJSON?.Message || error?.message || `HTTP ${error?.status || 0}: ${error?.statusText || 'Sin respuesta del servidor'}`;
 
-            if (silencioso) {
-
-                console.error('Error al actualizar automáticamente la biblioteca:', mensaje);
-
-            } else {
-
-                Alerts.error(mensaje, 'Error al consultar la biblioteca');
-            }
+            console.error('Error técnico al consultar la biblioteca:', error);
+            Alerts.error(mensaje, 'Error al consultar la biblioteca');
 
         } finally {
-
+            this.solicitudBusqueda = null;
             this.consultandoContenido = false;
-
             this.navegandoCarpeta = false;
 
             if (!silencioso) {
@@ -221,18 +283,38 @@ class BibliotecaMultimedia {
             }
 
             if (!this.abandonandoModulo) {
-
-                // Conservar la actualización pendiente si la consulta falló.
                 if (!consultaExitosa && actualizacionPendiente) {
                     this.carpetasPendientesActualizar.add(id);
                 }
 
-                // Procesar cambios recibidos durante una consulta exitosa.
                 if (consultaExitosa) {
                     this.programarActualizacionBiblioteca();
                 }
             }
         }
+    }
+
+    /**
+    * Agrupa los cambios de filtros para evitar consultas
+    * innecesarias al servidor por cada carácter escrito.
+    */
+    programarBusqueda() {
+        clearTimeout(this.temporizadorBusqueda);
+
+        this.temporizadorBusqueda = setTimeout(async () => {
+            this.temporizadorBusqueda = null;
+
+            if (this.abandonandoModulo) {
+                return;
+            }
+
+            if (this.consultandoContenido) {
+                this.programarBusqueda();
+                return;
+            }
+
+            await this.cargarContenido();
+        }, 400);
     }
 
     /**
@@ -325,11 +407,12 @@ class BibliotecaMultimedia {
 
         } catch (error) {
 
+            console.error('Error técnico al crear carpeta:', error);
+
             this.mostrarErrorNuevaCarpeta(
                 error.responseJSON?.Message ||
                 error.message ||
-                error.responseText ||
-                error.statusText
+                `HTTP ${error.status || 0}: ${error.statusText || 'Sin respuesta del servidor'}`
             );
 
         } finally {
@@ -449,11 +532,12 @@ class BibliotecaMultimedia {
 
         } catch (error) {
 
+            console.error('Error técnico al renombrar carpeta:', error);
+
             this.mostrarErrorRenombrarCarpeta(
                 error.responseJSON?.Message ||
                 error.message ||
-                error.responseText ||
-                error.statusText
+                `HTTP ${error.status || 0}: ${error.statusText || 'Sin respuesta del servidor'}`
             );
 
         } finally {
@@ -463,6 +547,217 @@ class BibliotecaMultimedia {
 
             $('#formRenombrarCarpeta').find(':input').prop('disabled', false);
             $('#modalRenombrarCarpeta .btn-close').prop('disabled', false);
+        }
+    }
+
+    /**
+    * Abre el modal de renombrado conservando la extensión original.
+    * @param {Object} elemento Archivo multimedia seleccionado.
+    */
+    abrirModalRenombrarArchivo(elemento) {
+
+        if (this.abandonandoModulo || this.renombrandoArchivo || !elemento || elemento.tipo === 'carpeta') {
+            return;
+        }
+
+        const posicion = elemento.nombre.lastIndexOf('.');
+
+        if (posicion <= 0 || posicion === elemento.nombre.length - 1) {
+            Alerts.error('El archivo no tiene una extensión válida.');
+            return;
+        }
+
+        const nombre = elemento.nombre.substring(0, posicion);
+        const extension = elemento.nombre.substring(posicion);
+
+        // Conservar únicamente los datos necesarios para la operación.
+        this.archivoRenombrar = {
+            id: elemento.id,
+            carpeta: elemento.carpeta,
+            nombre: elemento.nombre,
+            extension: extension
+        };
+
+
+        $('#renombrar-archivo-ubicacion').text(this.obtenerUbicacionElemento(elemento));
+        
+        // Mostrar el nombre y el icono del archivo.
+        $('#renombrar-archivo-actual').text(elemento.nombre);
+
+        $('#renombrar-archivo-icono').attr('class', `fa-solid ${this.obtenerIcono(elemento.tipo)} text-warning me-2`);
+
+        $('#renombrar-archivo-nombre').val(nombre).attr('maxlength', 255 - extension.length);
+
+        $('#renombrar-archivo-extension').text(extension);
+
+        $('#renombrar-archivo-error').addClass('d-none').text('');
+
+        $('#btnConfirmarRenombrarArchivo').prop('disabled', true);
+
+        this.modalRenombrarArchivo = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalRenombrarArchivo')
+        );
+
+        this.modalRenombrarArchivo.show();
+    }
+
+    /**
+    * Valida localmente el nuevo nombre del archivo multimedia.
+    * @returns {string} Mensaje de validación o cadena vacía si es válido.
+    */
+    validarNombreArchivo() {
+
+        const archivo = this.archivoRenombrar;
+
+        if (!archivo || !Number.isSafeInteger(archivo.id) || archivo.id <= 0) {
+            return 'El identificador del archivo no es válido.';
+        }
+
+        const nombre = $('#renombrar-archivo-nombre').val().trim();
+
+        if (!nombre) {
+            return 'El nombre del archivo es obligatorio.';
+        }
+
+        if (/[\\/:*?"<>|\x00-\x1F]/.test(nombre)) {
+            return 'El nombre contiene caracteres no permitidos.';
+        }
+
+        if (nombre.endsWith('.')) {
+            return 'El nombre no puede terminar con un punto.';
+        }
+
+        const nuevoNombre = nombre + archivo.extension;
+
+        if (nuevoNombre.length > 255) {
+            return 'El nombre completo no puede exceder 255 caracteres.';
+        }
+
+        const nombreComparacion = nuevoNombre.toLocaleLowerCase('es');
+
+        if (nombreComparacion === archivo.nombre.toLocaleLowerCase('es')) {
+            return 'El nuevo nombre es igual al nombre actual.';
+        }
+
+        // Validar duplicados utilizando el contenido disponible localmente.
+        const duplicado = this.elementos.some(elemento =>
+            elemento.tipo !== 'carpeta' &&
+            elemento.id !== archivo.id &&
+            elemento.carpeta === archivo.carpeta &&
+            elemento.nombre.toLocaleLowerCase('es') === nombreComparacion
+        );
+
+        if (duplicado) {
+            return 'Ya existe un archivo con ese nombre en la carpeta.';
+        }
+
+        return '';
+    }
+
+    /**
+    * Muestra el mensaje de error dentro del modal de renombrado.
+    * @param {string} mensaje Mensaje de validación o del servidor.
+    */
+    mostrarErrorRenombrarArchivo(mensaje) {
+
+        const mensajeLimpio = String(mensaje ?? '').replace(/^(?:Error:\s*)+/i, '').trim();
+        $('#renombrar-archivo-error').text(mensajeLimpio).toggleClass('d-none', !mensajeLimpio);
+    }
+
+    /**
+    * Guarda el nuevo nombre mediante el Controller.
+    * Evita solicitudes simultáneas y mantiene el modal abierto
+    * cuando ocurre un error.
+    */
+    async renombrarArchivo() {
+
+        if (this.abandonandoModulo || this.renombrandoArchivo || this.renombrandoCarpeta || this.creandoCarpeta || this.consultandoContenido) {
+            return;
+        }
+
+        // Validar nuevamente antes de consumir recursos del servidor.
+        const errorValidacion = this.validarNombreArchivo();
+
+        if (errorValidacion) {
+            this.mostrarErrorRenombrarArchivo(errorValidacion);
+            return;
+        }
+
+        const archivo = this.archivoRenombrar;
+
+        const nuevoNombre = $('#renombrar-archivo-nombre').val().trim() + archivo.extension;
+
+        const url = this.$modulo.attr('RenombrarArchivo');
+
+        if (!url) {
+            this.mostrarErrorRenombrarArchivo(
+                'No se encontró la URL de renombrado.'
+            );
+            return;
+        }
+
+        this.renombrandoArchivo = true;
+
+        this.mostrarErrorRenombrarArchivo('');
+
+        // Bloquear el formulario durante la solicitud.
+        $('#formRenombrarArchivo').find(':input').prop('disabled', true);
+
+        try {
+
+            const response = await $.ajax({
+                url: url,
+                type: 'POST',
+                dataType: 'json',
+                data: {
+                    id_archivo: archivo.id,
+                    nuevo_nombre: nuevoNombre
+                }
+            });
+
+            if (this.abandonandoModulo) {
+                return;
+            }
+
+            if (response.Status !== 'OK') {
+                this.mostrarErrorRenombrarArchivo(response.Message);
+                return;
+            }
+
+            this.renombrandoArchivo = false;
+
+            this.modalRenombrarArchivo.hide();
+
+            // Reutilizar el mecanismo existente de actualización.
+            this.registrarActualizacionBiblioteca(archivo.carpeta);
+
+        } catch (error) {
+
+            if (!this.abandonandoModulo) {
+
+                console.error('Error técnico al renombrar archivo:', error);
+
+                this.mostrarErrorRenombrarArchivo(
+                    error.responseJSON?.Message ||
+                    error.message ||
+                    `HTTP ${error.status || 0}: ${error.statusText || 'Sin respuesta del servidor'}`
+                );
+            }
+
+        } finally {
+
+            this.renombrandoArchivo = false;
+
+            if (!this.abandonandoModulo) {
+
+                $('#formRenombrarArchivo')
+                    .find(':input')
+                    .prop('disabled', false);
+
+                $('#btnConfirmarRenombrarArchivo').prop(
+                    'disabled',
+                    !this.archivoRenombrar || !!this.validarNombreArchivo()
+                );
+            }
         }
     }
 
@@ -487,7 +782,8 @@ class BibliotecaMultimedia {
             });
 
             if (response.Status !== 'OK') {
-                throw new Error(response.Message || 'No fue posible consultar los formatos multimedia.');
+                Alerts.error(response.Message);
+                return;
             }
 
             if (!Array.isArray(response.Data) || response.Data.length === 0) {
@@ -531,11 +827,12 @@ class BibliotecaMultimedia {
             this.formatosMultimediaCargados = true;
 
         } catch (error) {
-            const mensaje = error.responseJSON?.Message
-                || error.message
-                || error.responseText
-                || error.statusText
-                || 'No fue posible consultar los formatos multimedia.';
+
+            console.error('Error técnico al consultar formatos multimedia:', error);
+
+            const mensaje = error.responseJSON?.Message ||
+                error.message ||
+                `HTTP ${error.status || 0}: ${error.statusText || 'Sin respuesta del servidor'}`;
 
             Alerts.error(mensaje);
         }
@@ -568,6 +865,36 @@ class BibliotecaMultimedia {
         // Impedir que se inicien nuevas solicitudes.
         this.abandonandoModulo = true;
 
+        // Cancelar el temporizador de búsqueda pendiente.
+        clearTimeout(this.temporizadorBusqueda);
+        this.temporizadorBusqueda = null;
+
+        // Cancelar la solicitud de búsqueda activa.
+        if (this.solicitudBusqueda) {
+            this.solicitudBusqueda.abort();
+            this.solicitudBusqueda = null;
+        }
+
+        this.elementoMover = null;
+        this.rutaDestinoMover = [];
+
+        if (this.modalMoverElemento) {
+            this.modalMoverElemento.dispose();
+            this.modalMoverElemento = null;
+        }
+
+        this.archivoRenombrar = null;
+
+        if (this.modalRenombrarArchivo) {
+            this.modalRenombrarArchivo.dispose();
+            this.modalRenombrarArchivo = null;
+        }
+
+        this.liberarVistaPrevia();
+
+        // Detener la actualización periódica de la biblioteca.
+        this.detenerActualizacionAutomatica();
+
         // Cancelar actualizaciones pendientes del explorador.
         if (this.temporizadorActualizacion !== null) {
 
@@ -594,6 +921,259 @@ class BibliotecaMultimedia {
         this.carpetasPendientesActualizar.clear();
         this.colaCargas.length = 0;
     }
+
+    /**
+     * Abre el selector de destino para un archivo o carpeta.
+     * @param {Object} elemento Elemento seleccionado.
+     */
+    async abrirModalMoverElemento(elemento) {
+
+        if (this.abandonandoModulo || this.operacionMoverActiva ||
+            this.consultandoContenido || !elemento) {
+            return;
+        }
+
+        this.elementoMover = { ...elemento };
+
+        this.rutaDestinoMover = [
+            { id: 0, nombre: 'Biblioteca' }
+        ];
+
+        $('#mover-elemento-origen').text(this.obtenerUbicacionElemento(elemento));
+
+        $('#mover-elemento-nombre').text(elemento.nombre);
+
+        $('#mover-elemento-icono').attr('class', `fa-solid ${this.obtenerIcono(elemento.tipo)} text-warning me-2`
+        );
+
+        this.modalMoverElemento = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalMoverElemento'));
+
+        this.modalMoverElemento.show();
+
+        await this.cargarDestinoMover();
+    }
+
+    /**
+     * Consulta el destino seleccionado y valida si admite el movimiento.
+     */
+    async cargarDestinoMover() {
+
+        if (this.abandonandoModulo || this.operacionMoverActiva ||
+            !this.elementoMover) {
+            return;
+        }
+
+        const elemento = this.elementoMover;
+        const destino = this.rutaDestinoMover[this.rutaDestinoMover.length - 1];
+
+        const $listado = $('#mover-elemento-carpetas');
+        const $confirmar = $('#btnConfirmarMoverElemento');
+        const $regresar = $('#mover-elemento-regresar');
+
+        this.operacionMoverActiva = true;
+
+        $confirmar.prop('disabled', true);
+        $regresar.prop('disabled', true);
+
+        this.mostrarErrorMoverElemento('');
+
+        $('#mover-elemento-destino').text(
+            this.rutaDestinoMover.map(item => item.nombre).join(' / ')
+        );
+
+        $listado.html(`
+            <div class="text-center text-muted p-3">
+                <span class="spinner-border spinner-border-sm me-2"></span>
+                Consultando carpetas...
+            </div>
+        `);
+
+        try {
+
+            const response = await $.ajax({
+                url: this.$modulo.attr('ObtenerContenidoBiblioteca'),
+                type: 'GET',
+                dataType: 'json',
+                cache: false,
+                data: {
+                    id_carpeta: destino.id === 0 ? null : destino.id
+                }
+            });
+
+            if (this.abandonandoModulo) {
+                return;
+            }
+
+            if (response.Status !== 'OK') {
+                $listado.empty();
+                this.mostrarErrorMoverElemento(response.Message);
+                return;
+            }
+
+            $listado.empty();
+
+            const esCarpeta = elemento.tipo === 'carpeta';
+
+            // Mostrar únicamente carpetas disponibles como destino.
+            const carpetas = response.Data.filter(item => item.tipo_elemento === 'CARPETA' && !(esCarpeta && Number(item.id_elemento) === Number(elemento.id))
+            );
+
+            for (const carpeta of carpetas) {
+
+                $('<button>', {
+                    type: 'button',
+                    class: 'list-group-item list-group-item-action d-flex align-items-center gap-2'
+                })
+                    .attr('data-id', carpeta.id_elemento)
+                    .append('<i class="fa-solid fa-folder text-warning"></i>')
+                    .append($('<span>', {
+                        class: 'flex-grow-1 text-break',
+                        text: carpeta.nombre
+                    }))
+                    .append('<i class="fa-solid fa-chevron-right small text-muted"></i>')
+                    .appendTo($listado);
+            }
+
+            if (carpetas.length === 0) {
+                $listado.html(`
+                <div class="text-center text-muted p-3 small">
+                    No hay subcarpetas disponibles.
+                </div>
+            `);
+            }
+
+            // Impedir movimientos hacia la ubicación actual.
+            if (Number(elemento.carpeta) === destino.id) {
+                this.mostrarErrorMoverElemento(
+                    'El elemento ya se encuentra en esta ubicación.'
+                );
+                return;
+            }
+
+            // Validar duplicados antes de solicitar el movimiento.
+            const duplicado = response.Data.some(item => item.tipo_elemento === (esCarpeta ? 'CARPETA' : 'ARCHIVO') &&
+                item.nombre.toLowerCase() === elemento.nombre.toLowerCase()
+            );
+
+            if (duplicado) {
+                this.mostrarErrorMoverElemento(
+                    'Ya existe un elemento con ese nombre en esta ubicación.'
+                );
+                return;
+            }
+
+            $confirmar.prop('disabled', false);
+
+        } catch (error) {
+
+            if (!this.abandonandoModulo) {
+
+                $listado.empty();
+
+                console.error('Error al consultar carpeta destino:', error);
+
+                this.mostrarErrorMoverElemento(
+                    error.responseJSON?.Message ||
+                    error.message ||
+                    `HTTP ${error.status || 0}: ${error.statusText || 'Sin respuesta del servidor'}`
+                );
+            }
+
+        } finally {
+
+            this.operacionMoverActiva = false;
+
+            if (!this.abandonandoModulo) {
+                $regresar.prop('disabled', this.rutaDestinoMover.length <= 1);
+            }
+        }
+    }
+
+    /**
+     * Registra el movimiento y actualiza el explorador.
+     */
+    async moverElemento() {
+
+        if (this.abandonandoModulo || this.operacionMoverActiva || !this.elementoMover || $('#btnConfirmarMoverElemento').prop('disabled')) {
+            return;
+        }
+
+        const elemento = this.elementoMover;
+        const destino = this.rutaDestinoMover[this.rutaDestinoMover.length - 1];
+
+        this.operacionMoverActiva = true;
+
+        $('#formMoverElemento').find(':input').prop('disabled', true);
+
+        this.mostrarErrorMoverElemento('');
+                
+        try {
+
+            const response = await $.ajax({
+                url: this.$modulo.attr('MoverElemento'),
+                type: 'POST',
+                dataType: 'json',
+                data: {
+                    id_elemento: elemento.id,
+                    tipo_elemento: elemento.tipo === 'carpeta' ? 'CARPETA' : 'ARCHIVO',
+                    id_carpeta_destino: destino.id === 0 ? null : destino.id
+                }
+            });
+
+            if (this.abandonandoModulo) {
+                return;
+            }
+
+            if (response.Status !== 'OK') {
+                this.mostrarErrorMoverElemento(response.Message);
+                return;
+            }
+
+            this.operacionMoverActiva = false;
+
+            this.modalMoverElemento.hide();
+
+            // Reutilizar el mecanismo de actualización existente.
+            this.registrarActualizacionBiblioteca(Number(elemento.carpeta));
+
+        } catch (error) {
+
+            if (!this.abandonandoModulo) {
+
+                console.error('Error al mover elemento:', error);
+
+                this.mostrarErrorMoverElemento(
+                    error.responseJSON?.Message ||
+                    error.message ||
+                    `HTTP ${error.status || 0}: ${error.statusText || 'Sin respuesta del servidor'}`
+                );
+            }
+
+        } finally {
+
+            this.operacionMoverActiva = false;
+
+            if (!this.abandonandoModulo) {
+
+                $('#formMoverElemento').find(':input').prop('disabled', false);
+
+                $('#mover-elemento-regresar').prop(
+                    'disabled',
+                    this.rutaDestinoMover.length <= 1
+                );
+            }
+        }
+    }
+
+    /**
+     * Muestra el mensaje de error dentro del modal.
+     * @param {string} mensaje Mensaje de validación o del servidor.
+     */
+    mostrarErrorMoverElemento(mensaje) {
+        const mensajeLimpio = String(mensaje ?? '').replace(/^(?:Error:\s*)+/i, '').trim();
+        $('#mover-elemento-error').text(mensajeLimpio).toggleClass('d-none', !mensajeLimpio);
+    }
+
 
     // ========================================================
     // ADMINISTRACIÓN DE CARGAS MULTIMEDIA
@@ -1045,6 +1625,15 @@ class BibliotecaMultimedia {
     */
     procesarErrorCarga(carga, error) {
 
+        // Procesar los rechazos de negocio sin generar errores en consola.
+        if (error?.responseJSON?.Status === 'RECHAZADO') {
+
+            this.procesarRespuestaCarga(carga, error.responseJSON);
+
+            return;
+        }
+
+        // Registrar los fallos técnicos para diagnóstico.
         console.error(
             `Error durante la carga de ${carga.nombre}:`,
             error
@@ -1053,10 +1642,7 @@ class BibliotecaMultimedia {
         // Conservar una respuesta válida del backend si existe.
         if (error?.responseJSON?.Status) {
 
-            this.procesarRespuestaCarga(
-                carga,
-                error.responseJSON
-            );
+            this.procesarRespuestaCarga(carga, error.responseJSON);
 
             return;
         }
@@ -1064,7 +1650,6 @@ class BibliotecaMultimedia {
         const mensaje =
             error?.responseJSON?.Message ||
             error?.message ||
-            error?.responseText ||
             error?.statusText ||
             'No se recibió una respuesta válida del servidor.';
 
@@ -1377,15 +1962,65 @@ class BibliotecaMultimedia {
     }
 
     /**
+    * Ordena visualmente una tarjeta según su estado de carga.
+    * No modifica el orden real de procesamiento de la cola.
+    * @param {Object} carga Información actual del archivo.
+    */
+    ordenarTarjetaCarga(carga) {
+        const $tarjeta = $(`#biblioteca-carga-${carga.id}`);
+
+        if (!$tarjeta.length || $tarjeta.attr('data-estado') === carga.estado) {
+            return;
+        }
+
+        const prioridades = {
+            [ESTADOS_CARGA.TRANSFIRIENDO]: 1,
+            [ESTADOS_CARGA.PROCESANDO]: 1,
+            [ESTADOS_CARGA.EN_ESPERA]: 2,
+            [ESTADOS_CARGA.COMPLETADO]: 3,
+            [ESTADOS_CARGA.PENDIENTE_CONFIRMACION]: 4,
+            [ESTADOS_CARGA.RECHAZADO]: 4,
+            [ESTADOS_CARGA.ERROR]: 4
+        };
+
+        const prioridad = prioridades[carga.estado] ?? 4;
+        const prioridadAnterior = Number($tarjeta.attr('data-prioridad'));
+
+        $tarjeta.attr({
+            'data-estado': carga.estado,
+            'data-prioridad': prioridad
+        });
+
+        // Conservar la posición si no cambia la prioridad.
+        if (prioridadAnterior === prioridad) {
+            return;
+        }
+
+        const $listado = $('#biblioteca-cargas-listado');
+        const $destino = $listado.children().not($tarjeta).filter(function () {
+            return Number($(this).attr('data-prioridad')) >= prioridad;
+        }).first();
+
+        if ($destino.length) {
+            $tarjeta.insertBefore($destino);
+        } else {
+            $listado.append($tarjeta);
+        }
+    }
+
+    /**
     * Actualiza el estado visual de una tarjeta de carga
     * sin reconstruir el listado completo.
     * @param {Object} carga Información actual del archivo.
     */
     actualizarTarjetaCarga(carga) {
 
+        this.ordenarTarjetaCarga(carga);
+
         const $estado = $(`#biblioteca-carga-estado-${carga.id}`);
         const $indicador = $(`#biblioteca-carga-indicador-${carga.id}`);
         const $progreso = $(`#biblioteca-carga-progreso-${carga.id}`);
+
 
         // Limpiar estilos e indicadores anteriores.
         $estado.removeClass('text-muted text-success text-danger text-warning');
@@ -1578,18 +2213,15 @@ class BibliotecaMultimedia {
     }
 
     /**
-    * Registra una carpeta cuyo contenido cambió después
-    * de completar correctamente una carga multimedia.
-    * @param {number} idCarpeta Identificador de la carpeta.
+    * Registra una actualización pendiente de la biblioteca.
+    * @param {number} idCarpeta Identificador de la carpeta modificada.
     */
     registrarActualizacionBiblioteca(idCarpeta) {
-
         if (this.abandonandoModulo) {
             return;
         }
 
-        this.carpetasPendientesActualizar.add(idCarpeta);
-
+        this.carpetasPendientesActualizar.add(this.busquedaGlobal ? this.idCarpetaActual : idCarpeta);
         this.programarActualizacionBiblioteca();
     }
 
@@ -1616,6 +2248,73 @@ class BibliotecaMultimedia {
             await this.cargarContenido(this.idCarpetaActual, true);
 
         }, 500);
+    }
+
+    /**
+    * Detiene el temporizador de actualización periódica
+    * de la Biblioteca Multimedia.
+    */
+    detenerActualizacionAutomatica() {
+
+        if (this.autoRefreshTimer !== null) {
+
+            clearTimeout(this.autoRefreshTimer);
+
+            this.autoRefreshTimer = null;
+        }
+    }
+
+    /**
+    * Actualiza periódicamente el contenido de la carpeta actual.
+    * Conserva la navegación, filtros, paginación y selección.
+    * Evita consultas innecesarias durante otras operaciones.
+    */
+    iniciarActualizacionAutomatica() {
+
+        this.detenerActualizacionAutomatica();
+
+        if (this.abandonandoModulo) {
+            return;
+        }
+
+        const actualizar = async () => {
+
+            this.autoRefreshTimer = null;
+
+            if (this.abandonandoModulo) {
+                return;
+            }
+
+            try {
+
+                // Evitar actualizaciones durante otras operaciones.
+                if (document.hidden || this.consultandoContenido || this.creandoCarpeta ||
+                    this.renombrandoCarpeta || this.temporizadorActualizacion !== null ||
+                    this.temporizadorBusqueda !== null || $('.modal.show').length > 0) {
+                    return;
+                }
+
+                // Actualizar silenciosamente la ubicación actual.
+                await this.cargarContenido(this.idCarpetaActual, true);
+
+            } catch (error) {
+                const mensaje = error?.responseJSON?.Message || error?.message || `HTTP ${error?.status || 0}: ${error?.statusText || 'Sin respuesta del servidor'}`;
+
+                console.error('Error durante la actualización automática de la biblioteca:', error);
+                Alerts.error(mensaje, 'Error al actualizar la biblioteca');
+
+            } finally {
+
+                // Programar la siguiente consulta únicamente
+                // si el usuario permanece dentro del módulo.
+                if (!this.abandonandoModulo) {
+
+                    this.autoRefreshTimer = setTimeout(actualizar, this.autoRefreshIntervalo);
+                }
+            }
+        };
+
+        this.autoRefreshTimer = setTimeout(actualizar, this.autoRefreshIntervalo);
     }
 
     /**
@@ -1691,6 +2390,231 @@ class BibliotecaMultimedia {
         this.renderizarListadoCargas();
     }
 
+    /**
+    * Abre la vista previa del archivo multimedia seleccionado.
+    * Crea únicamente el reproductor requerido para su tipo.
+    * @param {Object} elemento Archivo seleccionado.
+    */
+    abrirVistaPrevia(elemento) {
+
+        if (this.abandonandoModulo || !elemento) {
+            return;
+        }
+
+        const tiposPermitidos = ['imagen', 'video', 'audio'];
+
+        if (!tiposPermitidos.includes(elemento.tipo)) {
+            return;
+        }
+
+        const modal = document.getElementById('modalVistaPreviaMultimedia');
+
+        // Evitar aperturas duplicadas.
+        if (modal.classList.contains('show')) {
+            return;
+        }
+
+        // Liberar cualquier reproductor anterior.
+        this.liberarVistaPrevia();
+
+        const url = this.$modulo.attr('ObtenerVistaPreviaMultimedia');
+
+        const ruta = `${url}?id_archivo=${encodeURIComponent(elemento.id)}`;
+
+        // Mostrar la información disponible en el explorador.
+        $('#vista-previa-nombre').text(elemento.nombre);
+
+        $('#vista-previa-tipo').text(elemento.tipo.toUpperCase());
+
+        $('#vista-previa-tamano').text(elemento.tamano);
+
+        $('#vista-previa-cargando').removeClass('d-none');
+
+        const $contenedor = $('#vista-previa-contenido');
+
+        let reproductor;
+
+        switch (elemento.tipo) {
+
+            case 'imagen':
+
+                reproductor = document.createElement('img');
+
+                reproductor.className = 'biblioteca-preview-media';
+                reproductor.alt = elemento.nombre;
+                reproductor.decoding = 'async';
+                reproductor.draggable = false;
+
+                $contenedor.append(reproductor);
+
+                break;
+
+            case 'video':
+
+                reproductor = document.createElement('video');
+
+                reproductor.className = 'biblioteca-preview-media';
+                reproductor.controls = true;
+                reproductor.autoplay = false;
+                reproductor.preload = 'metadata';
+                reproductor.playsInline = true;
+
+                $contenedor.append(reproductor);
+
+                break;
+
+            case 'audio':
+
+                reproductor = document.createElement('audio');
+
+                reproductor.controls = true;
+                reproductor.autoplay = false;
+                reproductor.preload = 'metadata';
+
+                const $audio = $(`
+                    <div class="biblioteca-preview-audio">
+
+                        <div class="biblioteca-preview-audio-icon">
+                            <i class="fa-solid fa-music"></i>
+                        </div>
+
+                        <div class="mb-3 text-white-50">
+                            Archivo de audio
+                        </div>
+
+                    </div>
+                `);
+
+                $audio.append(reproductor);
+
+                $contenedor.append($audio);
+
+                break;
+        }
+
+        // Ocultar el indicador cuando el contenido esté disponible.
+        const eventoCarga = elemento.tipo === 'imagen' ? 'load' : 'loadedmetadata';
+
+        $(reproductor).one(eventoCarga, () => {
+            $('#vista-previa-cargando').addClass('d-none');
+        });
+
+        // Gestionar errores sin realizar reintentos automáticos.
+        $(reproductor).one('error', () => {
+
+            const detalle = reproductor.error?.message ||
+                'El navegador no pudo cargar el archivo multimedia.';
+
+            const codigo = reproductor.error?.code;
+
+            const mensaje = codigo
+                ? `${detalle} Código: ${codigo}.`
+                : detalle;
+
+            console.error(
+                'Error durante la vista previa:',
+                elemento.id,
+                mensaje
+            );
+
+            this.liberarVistaPrevia();
+
+            $('#vista-previa-error-mensaje').text(mensaje);
+
+            $('#vista-previa-error').removeClass('d-none');
+
+        });
+
+        // Reutilizar la instancia del modal Bootstrap.
+        this.modalVistaPreviaMultimedia = bootstrap.Modal.getOrCreateInstance(modal);
+
+        this.modalVistaPreviaMultimedia.show();
+
+        // Iniciar la solicitud únicamente al abrir la vista previa.
+        reproductor.src = ruta;
+    }
+
+    /**
+    * Detiene la reproducción, cancela la carga del contenido
+    * y elimina los elementos multimedia de la vista previa.
+    * Puede ejecutarse varias veces de forma segura.
+    */
+    liberarVistaPrevia() {
+
+        const $contenedor = $('#vista-previa-contenido');
+
+        $contenedor.find('video, audio, img').each((_, elemento) => {
+
+            // Eliminar eventos antes de cancelar la transferencia.
+            $(elemento).off();
+
+            if (elemento instanceof HTMLMediaElement) {
+
+                // Detener inmediatamente la reproducción.
+                elemento.pause();
+
+                // Eliminar la referencia al archivo original.
+                elemento.removeAttribute('src');
+
+                // Reiniciar el reproductor y cancelar la carga pendiente.
+                elemento.load();
+
+            } else {
+
+                // Cancelar la carga pendiente de la imagen.
+                elemento.removeAttribute('src');
+            }
+
+            // Eliminar el elemento del DOM.
+            elemento.remove();
+        });
+
+        // Eliminar cualquier contenedor visual restante.
+        $contenedor.empty();
+
+        $('#vista-previa-cargando').addClass('d-none');
+
+        $('#vista-previa-error').addClass('d-none');
+
+        $('#vista-previa-error-mensaje').text('');
+    }
+
+    /**
+     * Inicia la descarga del archivo multimedia original utilizando
+     * el administrador de descargas nativo del navegador.
+     * @param {Object} elemento Archivo multimedia seleccionado.
+     */
+    descargarArchivo(elemento) {
+        if (this.abandonandoModulo) {
+            return;
+        }
+
+        if (!elemento || elemento.tipo === 'carpeta' || !elemento.id) {
+            Alerts.error('Debe seleccionar un archivo multimedia válido.');
+            return;
+        }
+
+        const url = this.$modulo.attr('DescargarArchivoMultimedia');
+
+        if (!url) {
+            Alerts.error('No se encontró la URL de descarga multimedia.');
+            return;
+        }
+
+        const enlace = document.createElement('a');
+
+        enlace.href = `${url}?id_archivo=${encodeURIComponent(elemento.id)}`;
+        enlace.target = '_blank';
+        enlace.rel = 'noopener noreferrer';
+
+        try {
+            document.body.appendChild(enlace);
+            enlace.click();
+        } finally {
+            enlace.remove();
+        }
+    }
+
     // ========================================================
     // VISUALIZACIÓN
     // ========================================================
@@ -1707,30 +2631,138 @@ class BibliotecaMultimedia {
         return { carpeta: 'fa-folder', video: 'fa-file-video', imagen: 'fa-file-image', audio: 'fa-file-audio' }[tipo] || 'fa-file';
     }
 
-    /** Obtiene los elementos de la carpeta actual con sus filtros. */
-    obtenerElementos() {
-        const busqueda = $('#biblioteca-buscar').val().trim().toLocaleLowerCase('es');
-        const tipo = $('#biblioteca-tipo').val();
-        const orden = $('#biblioteca-orden').val();
+    /**
+    * Obtiene la ubicación real de un archivo o carpeta.
+    * @param {Object} elemento Elemento de la biblioteca.
+    * @returns {string} Ruta de la carpeta contenedora.
+    */
+    obtenerUbicacionElemento(elemento) {
+        if (elemento?.rutaLogica != null) {
+            const niveles = elemento.rutaLogica.split('/');
+            niveles.pop();
 
-        const elementos = this.elementos.filter(elemento =>
-            elemento.carpeta === this.idCarpetaActual &&
-            (tipo === 'todos' || elemento.tipo === tipo) &&
-            elemento.nombre.toLocaleLowerCase('es').includes(busqueda)
-        );
+            return ['Biblioteca', ...niveles].join('/');
+        }
+
+        const niveles = this.rutaCarpeta.filter(carpeta => carpeta.nivel !== 0).map(carpeta => carpeta.nombre_carpeta);
+
+        return ['Biblioteca', ...niveles].join('/');
+    }
+
+    /** Obtiene los elementos aplicando el ordenamiento seleccionado. */
+    obtenerElementos() {
+
+        const orden = $('#biblioteca-orden').val();
+        const elementos = [...this.elementos];
 
         elementos.sort((a, b) => orden === 'reciente'
-            ? b.fecha.split('/').reverse().join('').localeCompare(a.fecha.split('/').reverse().join(''))
+            ? b.fecha.split('/').reverse().join('').localeCompare(
+                a.fecha.split('/').reverse().join('')
+            )
             : a.nombre.localeCompare(b.nombre, 'es'));
 
         return elementos;
     }
 
+    /**
+    * Construye la representación visual de un elemento del explorador.
+    * Las imágenes y videos utilizan miniaturas persistentes.
+    * Las carpetas y audios conservan su icono correspondiente.
+    * @param {Object} elemento Elemento de la biblioteca.
+    * @param {boolean} esTarjeta Indica si corresponde a la vista de tarjetas.
+    * @returns {string} Representación HTML del elemento.
+    */
+    obtenerRepresentacionElemento(elemento, esTarjeta) {
+
+        const tipo = this.escapeHTML(elemento.tipo);
+        const icono = this.obtenerIcono(elemento.tipo);
+        const claseIcono = esTarjeta ? 'biblioteca-item-icon' : '';
+
+        const iconoHTML = `
+            <i class="fa-solid ${icono} ${claseIcono} ${tipo}"></i>
+        `;
+
+        // Las carpetas y audios no requieren miniaturas.
+        if (elemento.tipo !== 'imagen' && elemento.tipo !== 'video') {
+            return iconoHTML;
+        }
+
+        const url = this.$modulo.attr('ObtenerMiniaturaMultimedia');
+
+        const ruta = this.escapeHTML(
+            `${url}?id_archivo=${encodeURIComponent(elemento.id)}`
+        );
+
+        return `
+            <span class="biblioteca-miniatura-contenedor">
+                ${iconoHTML}
+
+                <img class="biblioteca-miniatura d-none"
+                     data-src="${ruta}"
+                     loading="lazy"
+                     decoding="async"
+                     draggable="false"
+                     alt="">
+            </span>
+        `;
+    }
+
+    /**
+    * Activa la carga diferida de miniaturas únicamente
+    * en la presentación actual del explorador.
+    */
+    cargarMiniaturasVisibles() {
+
+        if (this.abandonandoModulo) {
+            return;
+        }
+
+        const $contenedor = this.vista === 'cards'
+            ? $('#biblioteca-tarjetas')
+            : $('#biblioteca-lista-body');
+
+        $contenedor.find('.biblioteca-miniatura[data-src]').each((_, imagen) => {
+
+            const $imagen = $(imagen);
+            const $icono = $imagen.siblings('i');
+            const ruta = $imagen.attr('data-src');
+
+            // Mostrar la miniatura cuando termine de cargar.
+            $imagen.one('load', () => {
+
+                $icono.addClass('d-none');
+                $imagen.removeClass('biblioteca-miniatura-pendiente');
+            });
+
+            // Conservar el icono original si ocurre un error.
+            $imagen.one('error', () => {
+
+                $imagen.addClass('d-none');
+                $icono.removeClass('d-none');
+
+                console.warn(
+                    'No fue posible recuperar la miniatura:',
+                    ruta
+                );
+            });
+
+            // Mantener el espacio reservado durante la descarga.
+            $imagen
+                .addClass('biblioteca-miniatura-pendiente')
+                .removeClass('d-none')
+                .removeAttr('data-src')
+                .attr('src', ruta);
+        });
+    }
+
     /** Dibuja las tarjetas, la tabla y los controles de paginación. */
     renderizarContenido() {
+
         const elementos = this.obtenerElementos();
         const paginas = Math.max(1, Math.ceil(elementos.length / this.porPagina));
+
         this.pagina = Math.min(this.pagina, paginas);
+
         const inicio = (this.pagina - 1) * this.porPagina;
         const visibles = elementos.slice(inicio, inicio + this.porPagina);
 
@@ -1738,40 +2770,89 @@ class BibliotecaMultimedia {
         const $tabla = $('#biblioteca-lista-body').empty();
 
         visibles.forEach(elemento => {
+
             const nombre = this.escapeHTML(elemento.nombre);
             const tipo = this.escapeHTML(elemento.tipo);
-            const icono = this.obtenerIcono(elemento.tipo);
-            const seleccionado = this.seleccionado && this.seleccionado.clave === elemento.clave ? 'selected' : '';
+
+            const ubicacion = this.busquedaGlobal ? this.escapeHTML(this.obtenerUbicacionElemento(elemento)) : '';
+
+            const seleccionado =
+                this.seleccionado &&
+                    this.seleccionado.clave === elemento.clave
+                    ? 'selected'
+                    : '';
 
             $tarjetas.append(`
-                <div class="biblioteca-item ${seleccionado}" tabindex="0" role="button" data-id="${elemento.clave}" aria-label="${nombre}">
-                    <i class="fa-solid ${icono} biblioteca-item-icon ${tipo}"></i>
+                <div class="biblioteca-item ${seleccionado}"
+                     tabindex="0"
+                     role="button"
+                     data-id="${elemento.clave}"
+                     aria-label="${nombre}">
+
+                    ${this.obtenerRepresentacionElemento(elemento, true)}
+
                     <span class="biblioteca-item-name">${nombre}</span>
-                    <span class="biblioteca-item-meta">${elemento.tipo === 'carpeta' ? 'Carpeta' : elemento.tamano}</span>
+
+                    <span class="biblioteca-item-meta">
+                        ${elemento.tipo === 'carpeta' ? 'Carpeta' : elemento.tamano}
+                    </span>
+                    ${ubicacion ? `
+                        <span class="d-block contenedor-ubicacion-file text-muted text-truncate w-100 overflow-hidden" title="${ubicacion}">
+                            ${ubicacion}
+                        </span>
+                    ` : ''}
                 </div>
             `);
 
             $tabla.append(`
                 <tr class="${seleccionado}" data-id="${elemento.clave}">
-                    <td><span class="biblioteca-row-name"><i class="fa-solid ${icono} ${tipo}"></i>${nombre}</span></td>
+
+                    <td>
+                        <span class="biblioteca-row-name">
+                            ${this.obtenerRepresentacionElemento(elemento, false)}
+                            ${nombre}
+                        </span>
+                        ${ubicacion ? `<div class="small text-muted text-break">${ubicacion}</div>` : ''}
+                    </td>       
+
                     <td>${elemento.tipo === 'carpeta' ? 'Carpeta' : tipo.toUpperCase()}</td>
+
                     <td>${this.escapeHTML(elemento.tamano)}</td>
+
                     <td>${this.escapeHTML(elemento.fecha)}</td>
-                    <td><button type="button" class="biblioteca-row-action" data-menu-id="${elemento.clave}" aria-label="Opciones de ${nombre}">
-                        <i class="fa-solid fa-ellipsis"></i></button>
+
+                    <td>
+                        <button type="button"
+                                class="biblioteca-row-action"
+                                data-menu-id="${elemento.clave}"
+                                aria-label="Opciones de ${nombre}">
+
+                            <i class="fa-solid fa-ellipsis"></i>
+                        </button>
                     </td>
                 </tr>
             `);
         });
 
-        $('#biblioteca-total').text(`${elementos.length} elemento${elementos.length === 1 ? '' : 's'}`);
-        $('#biblioteca-vacio').toggleClass('d-none', elementos.length !== 0);
+        $('#biblioteca-total').text( this.limiteBusquedaAlcanzado
+                ? `${elementos.length} elementos (límite de búsqueda)`
+                : `${elementos.length} elemento${elementos.length === 1 ? '' : 's'}`
+        );
+
+        $('#biblioteca-vacio').toggleClass(
+            'd-none',
+            elementos.length !== 0
+        );
+
         $('#biblioteca-pagination-info').text(elementos.length
             ? `Mostrando ${inicio + 1}–${Math.min(inicio + this.porPagina, elementos.length)} de ${elementos.length}`
             : 'Mostrando 0 de 0');
 
         this.renderizarRuta();
         this.renderizarPaginacion(paginas);
+
+        // Cargar miniaturas únicamente en la vista activa.
+        this.cargarMiniaturasVisibles();
     }
 
     /**
@@ -1811,6 +2892,16 @@ class BibliotecaMultimedia {
                 'data-folder': carpeta.id_carpeta
             }).appendTo($ruta);
         });
+
+        // Identificar el modo de búsqueda global.
+        if (this.busquedaGlobal) {
+            $ruta.append(`
+                <span class="small text-muted ms-2">
+                    <i class="fa-solid fa-magnifying-glass me-1"></i>
+                    Resultados de búsqueda global
+                </span>
+            `);
+        }
     }
 
     /** Muestra un máximo de cinco números de página. */
@@ -1831,11 +2922,25 @@ class BibliotecaMultimedia {
 
     /** Cambia la presentación sin volver a consultar datos. */
     cambiarVista(vista) {
+
         this.vista = vista;
-        $('#biblioteca-tarjetas').toggleClass('d-none', vista !== 'cards');
-        $('#biblioteca-lista').toggleClass('d-none', vista !== 'table');
-        $('#biblioteca-vista-tarjetas').toggleClass('active', vista === 'cards').attr('aria-pressed', vista === 'cards');
-        $('#biblioteca-vista-lista').toggleClass('active', vista === 'table').attr('aria-pressed', vista === 'table');
+
+        $('#biblioteca-tarjetas')
+            .toggleClass('d-none', vista !== 'cards');
+
+        $('#biblioteca-lista')
+            .toggleClass('d-none', vista !== 'table');
+
+        $('#biblioteca-vista-tarjetas')
+            .toggleClass('active', vista === 'cards')
+            .attr('aria-pressed', vista === 'cards');
+
+        $('#biblioteca-vista-lista')
+            .toggleClass('active', vista === 'table')
+            .attr('aria-pressed', vista === 'table');
+
+        // Activar las miniaturas de la presentación seleccionada.
+        this.cargarMiniaturasVisibles();
     }
 
     /** Convierte el tamaño en bytes a una unidad legible. */
@@ -1880,11 +2985,18 @@ class BibliotecaMultimedia {
     // ========================================================
 
     /**
-    * Abre una carpeta y consulta su contenido.
+    * Abre una carpeta y finaliza el modo de búsqueda global.
     * @param {number} id Identificador de la carpeta.
     */
     async abrirCarpeta(id) {
-        await this.cargarContenido(id);
+        if (this.consultandoContenido || this.abandonandoModulo) {
+            return;
+        }
+
+        clearTimeout(this.temporizadorBusqueda);
+        this.temporizadorBusqueda = null;
+
+        await this.cargarContenido(id, false, true);
     }
 
     /**
@@ -1940,13 +3052,13 @@ class BibliotecaMultimedia {
         if (accion === 'actualizar') { this.cargarContenido(); return; }
         if (accion === 'vista') { this.cambiarVista(this.vista === 'cards' ? 'table' : 'cards'); return; }
         if (accion === 'abrir' && this.seleccionado?.tipo === 'carpeta') { this.abrirCarpeta(this.seleccionado.id); return; }
+        if (accion === 'abrir' && this.seleccionado) { this.abrirVistaPrevia(this.seleccionado); return; }
+        if (accion === 'descargar') { this.descargarArchivo(this.seleccionado); return; }
+        if (accion === 'renombrar' && this.seleccionado) { this.abrirModalRenombrarArchivo(this.seleccionado); return; }
+        if (accion === 'mover' && this.seleccionado) { this.abrirModalMoverElemento(this.seleccionado); return; }
 
         const nombre = this.seleccionado?.nombre || 'esta carpeta';
-        const mensajes = {
-            abrir: `La vista previa de «${nombre}» se implementará al integrar archivos reales.`,
-            descargar: `La descarga de «${nombre}» se implementará con archivos reales.`,
-            renombrar: `Renombrar «${nombre}» estará disponible al integrar el servidor.`,
-            mover: `Mover «${nombre}» estará disponible al integrar el servidor.`,
+        const mensajes = {            
             papelera: `Enviar «${nombre}» a Papelera requerirá confirmación y conexión al servidor.`
         };
         if (mensajes[accion]) {
@@ -2010,12 +3122,7 @@ class BibliotecaMultimedia {
         // Conservar el identificador de la carpeta seleccionada.
         this.idCarpetaRenombrar = Number(this.seleccionado.id);
 
-        // Construir la ruta de la ubicación actual.
-        const niveles = this.rutaCarpeta
-            .filter(carpeta => carpeta.nivel !== 0)
-            .map(carpeta => carpeta.nombre_carpeta);
-
-        const ubicacion = ['Biblioteca', ...niveles].join(' / ');
+        const ubicacion = this.obtenerUbicacionElemento(this.seleccionado);
 
         // Preparar los datos del formulario.
         $('#renombrar-carpeta-ubicacion').text(ubicacion);
@@ -2071,7 +3178,17 @@ class BibliotecaMultimedia {
             this.cambiarVista('table');
         });
 
-        $('#biblioteca-buscar, #biblioteca-tipo, #biblioteca-orden').on('input change', () => {
+        // Búsqueda y filtrado global mediante SQL Server.
+        $('#biblioteca-buscar').on('input', () => {
+            this.programarBusqueda();
+        });
+
+        $('#biblioteca-tipo').on('change', () => {
+            this.programarBusqueda();
+        });
+
+        // Ordenamiento local sin consultar nuevamente al servidor.
+        $('#biblioteca-orden').on('change', () => {
             this.pagina = 1;
             this.renderizarContenido();
         });
@@ -2314,9 +3431,159 @@ class BibliotecaMultimedia {
             }
         });
 
+
+        // ========================================================
+        // MODAL CARGAS DE CONTENIDO
+        // ========================================================
         // Limpiar los resultados definitivos del administrador de cargas.
         $('#biblioteca-limpiar-cargas').on('click', () => {
             this.limpiarCargasFinalizadas();
+        });
+
+        // ========================================================
+        // MODAL VER CONTENIDO
+        // ========================================================
+        // Liberar inmediatamente los recursos al cerrar la vista previa.
+        $('#modalVistaPreviaMultimedia').on('hide.bs.modal', function () {
+
+            // Retirar el foco antes de ocultar el modal.
+            if (this.contains(document.activeElement)) {
+                document.activeElement.blur();
+            }
+
+            BibliotecaMultimediaCs.liberarVistaPrevia();
+
+        });
+
+        // ========================================================
+        // MODAL RENOMBRAR ARCHIVO
+        // ========================================================
+
+        // Validar el nombre mientras el usuario escribe.
+        $('#renombrar-archivo-nombre').on('input', () => {
+
+            const mensaje = this.validarNombreArchivo();
+
+            this.mostrarErrorRenombrarArchivo(mensaje);
+
+            $('#btnConfirmarRenombrarArchivo').prop(
+                'disabled',
+                this.renombrandoArchivo || !!mensaje
+            );
+        });
+
+        // Guardar el nuevo nombre.
+        $('#formRenombrarArchivo').on('submit', async e => {
+
+            e.preventDefault();
+
+            await this.renombrarArchivo();
+        });
+
+        // Seleccionar automáticamente el nombre editable.
+        $('#modalRenombrarArchivo').on('shown.bs.modal', () => {
+
+            $('#renombrar-archivo-nombre')
+                .trigger('focus')
+                .trigger('select');
+        });
+
+        // Impedir el cierre mientras se guarda el archivo.
+        $('#modalRenombrarArchivo').on('hide.bs.modal', e => {
+
+            if (this.renombrandoArchivo) {
+                e.preventDefault();
+                return;
+            }
+
+            // Evitar advertencias de accesibilidad al cerrar.
+            if (e.currentTarget.contains(document.activeElement)) {
+                document.activeElement.blur();
+            }
+        });
+
+        // Liberar los datos temporales al cerrar el modal.
+        $('#modalRenombrarArchivo').on('hidden.bs.modal', () => {
+
+            this.archivoRenombrar = null;
+
+            $('#formRenombrarArchivo')[0].reset();
+
+            $('#renombrar-archivo-actual').text('');
+            $('#renombrar-archivo-extension').text('');
+
+            this.mostrarErrorRenombrarArchivo('');
+
+            $('#btnConfirmarRenombrarArchivo').prop('disabled', true);
+        });
+
+        // ========================================================
+        // MOVIMIENTO DE ARCHIVOS Y CARPETAS
+        // ========================================================
+
+        // Navegar hacia una subcarpeta.
+        $('#mover-elemento-carpetas').on('click', 'button[data-id]', async (e) => {
+
+            if (this.operacionMoverActiva || !this.elementoMover) {
+                return;
+            }
+
+            const $boton = $(e.currentTarget);
+
+            this.rutaDestinoMover.push({
+                id: Number($boton.attr('data-id')),
+                nombre: $boton.find('span').text()
+            });
+
+            await this.cargarDestinoMover();
+        });
+
+        // Regresar a la carpeta padre.
+        $('#mover-elemento-regresar').on('click', async () => {
+
+            if (this.operacionMoverActiva || this.rutaDestinoMover.length <= 1) {
+                return;
+            }
+
+            this.rutaDestinoMover.pop();
+
+            await this.cargarDestinoMover();
+        });
+
+        // Confirmar movimiento.
+        $('#formMoverElemento').on('submit', async (e) => {
+
+            e.preventDefault();
+
+            await this.moverElemento();
+        });
+
+        // Impedir el cierre durante una operación activa.
+        $('#modalMoverElemento').on('hide.bs.modal', (e) => {
+
+            if (this.operacionMoverActiva) {
+                e.preventDefault();
+                return;
+            }
+
+            if (e.currentTarget.contains(document.activeElement)) {
+                document.activeElement.blur();
+            }
+        });
+
+        // Liberar los datos temporales al cerrar el modal.
+        $('#modalMoverElemento').on('hidden.bs.modal', () => {
+
+            this.elementoMover = null;
+            this.rutaDestinoMover = [];
+
+            $('#mover-elemento-carpetas').empty();
+            $('#mover-elemento-nombre').empty();
+            $('#mover-elemento-origen').empty();
+            $('#mover-elemento-destino').empty();
+            $('#btnConfirmarMoverElemento').prop('disabled', true);
+
+            this.mostrarErrorMoverElemento('');
         });
     }
 }
