@@ -3394,9 +3394,14 @@ class BibliotecaMultimedia {
 
         // Impedir cerrar el modal mientras se registra la carpeta.
         $('#modalNuevaCarpeta').on('hide.bs.modal', e => {
-            if (this.creandoCarpeta &&
-                $('#btnConfirmarNuevaCarpeta').prop('disabled')) {
+            if (this.creandoCarpeta && $('#btnConfirmarNuevaCarpeta').prop('disabled')) {
                 e.preventDefault();
+                return;
+            }
+
+            // Retirar el foco antes de ocultar el modal.
+            if (e.currentTarget.contains(document.activeElement)) {
+                document.activeElement.blur();
             }
         });
 
@@ -3417,9 +3422,17 @@ class BibliotecaMultimedia {
                 .trigger('select');
         });
 
-        // Limpiar el mensaje de error al modificar el nombre.
-        $('#renombrar-carpeta-nombre').on('input', () => {
-            $('#renombrar-carpeta-error').addClass('d-none').text('');
+        // Evitar cerrar el modal mientras se guarda el cambio.
+        $('#modalRenombrarCarpeta').on('hide.bs.modal', e => {
+            if (this.renombrandoCarpeta && $('#btnConfirmarRenombrarCarpeta').prop('disabled')) {
+                e.preventDefault();
+                return;
+            }
+
+            // Retirar el foco antes de ocultar el modal.
+            if (e.currentTarget.contains(document.activeElement)) {
+                document.activeElement.blur();
+            }
         });
 
         // Evitar cerrar el modal mientras se guarda el cambio.
@@ -3438,6 +3451,13 @@ class BibliotecaMultimedia {
         // Limpiar los resultados definitivos del administrador de cargas.
         $('#biblioteca-limpiar-cargas').on('click', () => {
             this.limpiarCargasFinalizadas();
+        });
+
+        // Retirar el foco antes de ocultar el modal.
+        $('#modalCargasMultimedia').on('hide.bs.modal', e => {
+            if (e.currentTarget.contains(document.activeElement)) {
+                document.activeElement.blur();
+            }
         });
 
         // ========================================================

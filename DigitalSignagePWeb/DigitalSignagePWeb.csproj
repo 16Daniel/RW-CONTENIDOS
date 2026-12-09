@@ -246,6 +246,7 @@
     <Content Include="Content\bootstrap.rtl.min.css" />
     <Content Include="Content\Styles-Mod\Configuracion\configurar-dispositivos.css" />
     <Content Include="Content\Styles-Mod\Contenido\biblioteca-multimedia.css" />
+    <Content Include="Content\Styles-Mod\Contenido\playlist-multimedia.css" />
     <Content Include="Content\Styles-Mod\Dispositivos\administrar-dispositivos.css" />
     <Content Include="Content\Styles-Mod\SideBar-Gen.css" />
     <Content Include="Content\Styles-Mod\Monitoreo\monitoreo-dispositivos.css" />
@@ -342,6 +343,9 @@
     <Content Include="Content\Admin\vendor\fontawesome-7.3.1\webfonts\fa-v4compatibility.woff2" />
     <None Include="Scripts\jquery-3.7.0.intellisense.js" />
     <Content Include="Scripts\Contenido\BibliotecaMultimedia.js" />
+    <Content Include="Scripts\Contenido\PlaylistEditor.js" />
+    <Content Include="Scripts\Contenido\PlaylistMultimedia.js" />
+    <Content Include="Scripts\Contenido\PlaylistSelector.js" />
     <Content Include="Scripts\DataTables\datatables.css" />
     <Content Include="Scripts\DataTables\datatables.js" />
     <Content Include="Scripts\DataTables\datatables.min.css" />
@@ -383,6 +387,7 @@
     <Content Include="Views\Dispositivos\AdministrarDispositivos.cshtml" />
     <Content Include="Views\Dispositivos\ConfigurarDispositivos.cshtml" />
     <Content Include="Views\Contenido\BibliotecaMultimedia.cshtml" />
+    <Content Include="Views\Contenido\PlaylistMultimedia.cshtml" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="App_Data\" />

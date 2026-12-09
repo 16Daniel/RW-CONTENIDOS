@@ -1,0 +1,587 @@
+﻿@{
+    ViewBag.Title = "Playlist Multimedia";
+
+}
+<link rel="stylesheet" href="~/Content/Styles-Mod/Contenido/playlist-multimedia.css">
+
+<main class="main-content main-content-playlists" id="main-content">
+    <div class="section__content section__content--p30">
+        @* Contenedor principal del panel *@
+        <div class="container-fluid" id="playlist-multimedia"
+             ListarEstatusPlaylist="@Url.Action("ListarEstatusPlaylist", "Contenido")"
+             ListarPlaylists="@Url.Action("ListarPlaylists", "Contenido")"
+             ListarModosReproduccion="@Url.Action("ListarModosReproduccion", "Contenido")"
+             ObtenerDetallePlaylist="@Url.Action("ObtenerDetallePlaylist", "Contenido")"
+             GuardarPlaylist="@Url.Action("GuardarPlaylist", "Contenido")"
+             CambiarEstatusPlaylist="@Url.Action("CambiarEstatusPlaylist", "Contenido")"
+             ObtenerContenidoBiblioteca="@Url.Action("ObtenerContenidoBiblioteca", "Contenido")"
+             BuscarContenidoBiblioteca="@Url.Action("BuscarContenidoBiblioteca", "Contenido")"
+             ObtenerRutaCarpeta="@Url.Action("ObtenerRutaCarpeta", "Contenido")"
+             ObtenerMiniaturaMultimedia="@Url.Action("ObtenerMiniaturaMultimedia", "Contenido")"
+             ObtenerVistaPreviaMultimedia="@Url.Action("ObtenerVistaPreviaMultimedia", "Contenido")">
+
+            <!-- Vista principal de playlists -->
+            <div id="playlistVistaListado" class="d-none">
+                <!-- Encabezado -->
+                <div class="page-header">
+                    <div>
+                        <h1>Playlists Multimedia</h1>
+                        <p class="subtitle">Creación y administración de playlists multimedia para reproducción.</p>
+                    </div>
+                </div>
+
+                <!-- Indicadores de playlists KPI's-->
+                <div class="row row-tight" id="playlistKpis">
+                    <!-- Total de playlists -->
+                    <div class="col-12 col-md-6 col-xl-3 mb-3">
+                        <article class="stat-card size-kpi card-hover">
+                            <div class="stat-card__head">
+                                <p class="stat-card__label">Total playlists</p>
+                                <span class="stat-card__icon stat-card__icon--c1">
+                                    <i class="fa-solid fa-list-ul"></i>
+                                </span>
+                            </div>
+                            <p class="stat-card__value" id="kpiTotalPlaylists">0</p>
+                        </article>
+                    </div>
+
+                    <!-- Playlists activas -->
+                    <div class="col-12 col-md-6 col-xl-3 mb-3">
+                        <article class="stat-card size-kpi card-hover">
+                            <div class="stat-card__head">
+                                <p class="stat-card__label">Playlists activas</p>
+                                <span class="stat-card__icon stat-card__icon--c2">
+                                    <i class="fa-solid fa-circle-check"></i>
+                                </span>
+                            </div>
+                            <p class="stat-card__value playlist-kpi-active"
+                               id="kpiPlaylistsActivas">0</p>
+                        </article>
+                    </div>
+
+                    <!-- Playlists inactivas -->
+                    <div class="col-12 col-md-6 col-xl-3 mb-3">
+                        <article class="stat-card size-kpi card-hover">
+                            <div class="stat-card__head">
+                                <p class="stat-card__label">Playlists inactivas</p>
+                                <span class="stat-card__icon stat-card__icon--c3">
+                                    <i class="fa-solid fa-circle-pause"></i>
+                                </span>
+                            </div>
+                            <p class="stat-card__value playlist-kpi-inactive"
+                               id="kpiPlaylistsInactivas">0</p>
+                        </article>
+                    </div>
+
+                    <!-- Videos asignados -->
+                    <div class="col-12 col-md-6 col-xl-3 mb-3">
+                        <article class="stat-card size-kpi card-hover">
+                            <div class="stat-card__head">
+                                <p class="stat-card__label">Videos asignados</p>
+                                <span class="stat-card__icon stat-card__icon--c4">
+                                    <i class="fa-solid fa-film"></i>
+                                </span>
+                            </div>
+                            <p class="stat-card__value" id="kpiVideosAsignados">0</p>
+                        </article>
+                    </div>
+
+                </div>
+
+                <!-- Listado principal de playlists -->
+                <section id="playlistListado" class="m-card playlist-panel">
+                    <!-- Barra de herramientas -->
+                    <div class="playlist-toolbar d-flex flex-wrap align-items-center gap-2">
+                        <button type="button" class="m-btn m-btn--primary playlist-btn-action" id="btnNuevaPlaylist">
+                            <i class="fa-solid fa-plus me-2"></i>
+                            Nueva playlist
+                        </button>
+                        <button type="button" class="playlist-btn-icon" id="btnActualizarPlaylists" title="Actualizar playlists" aria-label="Actualizar playlists">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                        </button>
+                        <span class="playlist-counter ms-auto" id="playlistTotal">
+                            0 playlists
+                        </span>
+                    </div>
+
+                    <!-- Filtros -->
+                    <div class="playlist-filters">
+                        <div class="row g-3">
+                            <!-- Buscador -->
+                            <div class="col-12 col-md-8 col-xl-9">
+                                <div class="playlist-search">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                    <input type="search" class="form-control" id="txtBuscarPlaylist" placeholder="Buscar por nombre..." aria-label="Buscar playlist" maxlength="200">
+                                </div>
+                            </div>
+
+                            <!-- Estatus -->
+                            <div class="col-12 col-md-4 col-xl-3">
+                                <select class="form-select" id="ddlEstatusPlaylist" aria-label="Filtrar por estatus">
+                                    <option value="">Todos los estatus</option>
+                                </select>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- Contenedor dinámico de tarjetas -->
+                    <div id="playlistCards" class="playlist-cards">
+
+                    </div>
+                </section>
+            </div>
+
+            @* Contenedor creación de playlist (Nueva)  *@
+            <!-- Vista principal de playlists -->
+            <!-- Editor de creación y edición de playlists -->
+            <div id="playlistVistaEditor">
+
+                <!-- Encabezado del editor -->
+                <div class="page-header">
+                    <div class="d-flex align-items-center gap-3">
+                        <button type="button" class="playlist-btn-icon" id="btnVolverPlaylists" title="Volver a playlists" aria-label="Volver a playlists">
+                            <i class="fa-solid fa-arrow-left"></i>
+                        </button>
+                        <div>
+                            <h1 id="playlistEditorTitulo">Nueva playlist</h1>
+                            <p class="subtitle" id="playlistEditorSubtitulo">Configura tu lista de reproducción multimedia.</p>
+                        </div>
+                    </div>
+
+                    <!-- Acciones del editor -->
+                    <div class="page-header__actions d-flex flex-wrap gap-2">
+                        <button type="button" class="m-btn m-btn--ghost playlist-btn-action" id="btnCancelarPlaylist">
+                            Cancelar
+                        </button>
+                        <button type="button" class="m-btn m-btn--primary playlist-btn-action" id="btnGuardarPlaylist">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            Guardar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Contenido del editor -->
+                <div class="row g-3">
+                    <!-- Panel izquierdo -->
+                    <div class="col-12 col-xl-5">
+                        <!-- Información general -->
+                        <section class="m-card playlist-editor-panel mb-3">
+                            <div class="playlist-editor-panel-header">
+                                <i class="fa-solid fa-gear text-warning"></i>
+                                <h2>Información general</h2>
+                            </div>
+                            <div class="playlist-editor-panel-body">
+                                <!-- Nombre -->
+                                <div class="mb-3">
+                                    <label for="txtNombrePlaylist" class="form-label">
+                                        Nombre de la playlist
+                                        <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="text" class="form-control" id="txtNombrePlaylist" maxlength="200" placeholder="Ingresa el nombre" required>
+                                </div>
+                                <!-- Descripción -->
+                                <div class="mb-3">
+                                    <label for="txtDescripcionPlaylist" class="form-label">
+                                        Descripción
+                                    </label>
+                                    <textarea class="form-control" id="txtDescripcionPlaylist" rows="4" maxlength="500" placeholder="Ingresa una descripción"></textarea>
+                                    <div class="playlist-character-counter text-end mt-1">
+                                        <span id="contadorDescripcionPlaylist">0</span> / 500
+                                    </div>
+                                </div>
+                                <!-- Modos de reproducción -->
+                                <fieldset class="mb-0">
+                                    <legend class="form-label">
+                                        Modo de reproducción
+                                        <span class="text-danger">*</span>
+                                    </legend>
+                                    <!-- Catálogo dinámico de modos de reproducción -->
+                                    <div id="playlistModosReproduccion" class="d-flex flex-column gap-2">
+
+                                    </div>
+                                </fieldset>
+                            </div>
+                        </section>
+
+                        <!-- Resumen de playlist -->
+                        <section class="m-card playlist-editor-panel">
+                            <div class="playlist-editor-panel-header">
+                                <i class="fa-solid fa-chart-simple text-warning"></i>
+                                <h2>Resumen de playlist</h2>
+                            </div>
+                            <div class="playlist-editor-panel-body">
+                                <!-- Total de videos -->
+                                <div class="d-flex align-items-center gap-3 mb-3">
+                                    <span class="stat-card__icon stat-card__icon--c1">
+                                        <i class="fa-solid fa-film"></i>
+                                    </span>
+                                    <div>
+                                        <div class="playlist-summary-label">
+                                            Total de videos
+                                        </div>
+                                        <div class="playlist-summary-value" id="playlistEditorTotalVideos">
+                                            0
+                                        </div>
+                                    </div>
+                                </div>
+                                <!-- Duración total -->
+                                <div class="d-flex align-items-center gap-3">
+                                    <span class="stat-card__icon stat-card__icon--c3">
+                                        <i class="fa-solid fa-clock"></i>
+                                    </span>
+                                    <div>
+                                        <div class="playlist-summary-label">
+                                            Duración total
+                                        </div>
+                                        <div class="playlist-summary-value" id="playlistEditorDuracionTotal">
+                                            00:00:00
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+
+                    <!-- Panel derecho -->
+                    <div class="col-12 col-xl-7">
+                        <section class="m-card playlist-editor-panel h-100">
+                            <!-- Encabezado -->
+                            <div class="playlist-editor-panel-header">
+                                <i class="fa-solid fa-list-ul text-warning"></i>
+                                <h2>Contenido multimedia</h2>
+                            </div>
+                            <div class="playlist-editor-panel-body">
+                                <!-- Agregar videos -->
+                                <button type="button" class="m-btn m-btn--primary playlist-btn-action w-100 mb-3" id="btnAgregarVideosPlaylist">
+                                    <i class="fa-solid fa-plus me-2"></i>
+                                    Agregar videos
+                                </button>
+                                <!-- Indicaciones de ordenamiento -->
+                                <div class="playlist-order-help mb-3" id="playlistOrderHelp">
+                                    <i class="fa-solid fa-circle-info me-2"></i>
+                                    Arrastra los videos o utiliza las flechas
+                                    para cambiar su posición.
+                                </div>
+
+                                <!-- Contenedor dinámico de videos -->
+                                <div id="playlistEditorVideos" class="d-flex flex-column gap-3">
+
+                                </div>
+                                <!-- Estado vacío -->
+                                <div id="playlistEditorEmpty" class="playlist-editor-empty">
+                                    <div class="playlist-editor-empty-icon">
+                                        <i class="fa-solid fa-film"></i>
+                                    </div>
+                                    <h3>Aún no hay videos agregados</h3>
+                                    <p>
+                                        Agrega videos desde la Biblioteca Multimedia
+                                        para construir tu playlist.
+                                    </p>
+                                </div>
+                                <!-- Contador de videos -->
+                                <div class="playlist-editor-counter mt-3" id="playlistEditorContador">
+                                    0 videos agregados
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<!-- ======================================================
+     MODAL - SELECTOR DE CONTENIDO MULTIMEDIA
+     ====================================================== -->
+<div class="modal fade" id="modalSelectorMultimedia" tabindex="-1" aria-labelledby="tituloSelectorMultimedia" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-md-down">
+        <div class="modal-content">
+            <!-- Encabezado -->
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="tituloSelectorMultimedia">
+                        <i class="fa-solid fa-folder-open text-warning me-2"></i>
+                        Seleccionar contenido multimedia
+                    </h5>
+                    <p class="playlist-selector-subtitle">
+                        Selecciona los videos que deseas agregar a tu playlist.
+                    </p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <!-- Contenido -->
+            <div class="modal-body p-0">
+                <div class="row g-0">
+                    <!-- Panel izquierdo: Biblioteca Multimedia -->
+                    <div class="col-12 col-lg-7 playlist-selector-library">
+                        <h6 class="playlist-selector-title mb-3">
+                            Biblioteca Multimedia
+                        </h6>
+                        <!-- Buscador -->
+                        <div class="playlist-search mb-3">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="search" class="form-control" id="txtBuscarVideoSelector" placeholder="Buscar videos..." aria-label="Buscar videos" maxlength="200">
+                        </div>
+
+                        <!-- Ruta de navegación -->
+                        <nav class="playlist-selector-breadcrumb mb-3" aria-label="Ruta de Biblioteca Multimedia" id="playlistSelectorBreadcrumb">
+                            <button type="button" class="playlist-breadcrumb-link" id="btnSelectorRaiz">
+                                <i class="fa-solid fa-house me-1"></i>
+                                Biblioteca
+                            </button>
+                        </nav>
+
+                        <!-- Contenido dinámico de Biblioteca -->
+                        <div id="playlistSelectorContenido" class="playlist-selector-items">
+                            
+                        </div>
+                    </div>
+
+                    <!-- Panel derecho: Videos seleccionados -->
+                    <div class="col-12 col-lg-5 playlist-selector-selected">
+
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                            <h6 class="playlist-selector-title mb-0">
+                                Seleccionados
+                                (<span id="playlistSelectorCantidad">0</span>)
+                            </h6>
+                            <button type="button" class="playlist-selector-clear" id="btnLimpiarSeleccion" disabled>
+                                Limpiar selección
+                            </button>
+                        </div>
+
+                        <!-- Contenedor de videos seleccionados -->
+                        <div id="playlistSelectorSeleccionados" class="playlist-selector-items">
+
+                        </div>
+
+                        <!-- Estado vacío -->
+                        <div class="playlist-selector-empty" id="playlistSelectorEmpty">
+                            <i class="fa-solid fa-list-check"></i>
+                            <p>No hay videos seleccionados</p>
+                            <span>
+                                Selecciona videos de la Biblioteca Multimedia.
+                            </span>
+                        </div>
+
+                        <!-- Resumen de selección -->
+                        <div class="playlist-selector-summary mt-3">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span>Total seleccionados</span>
+                                <strong id="playlistSelectorTotal">
+                                    0 videos
+                                </strong>
+                            </div>
+
+                            <div class="d-flex align-items-center justify-content-between">
+                                <span>Duración total</span>
+                                <strong id="playlistSelectorDuracion">
+                                    00:00:00
+                                </strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Acciones -->
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    Cancelar
+                </button>
+
+                <button type="button" class="btn btn-warning playlist-btn-action" id="btnConfirmarVideosPlaylist" disabled>
+                    <i class="fa-solid fa-plus me-2"></i>
+                    <span id="playlistSelectorTextoAgregar">
+                        Agregar videos
+                    </span>
+                </button>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- ======================================================
+     MODAL - VISTA PREVIA MULTIMEDIA
+     ====================================================== -->
+<div class="modal fade" id="modalPlaylistVistaPrevia" tabindex="-1" aria-labelledby="tituloPlaylistVistaPrevia" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <!-- Encabezado -->
+            <div class="modal-header">
+                <div class="playlist-preview-heading">
+                    <h5 class="modal-title" id="tituloPlaylistVistaPrevia">
+                        <i class="fa-regular fa-circle-play text-warning me-2"></i>
+                        Vista previa multimedia
+                    </h5>
+                    <p class="playlist-preview-filename" id="playlistPreviewNombre">
+                        Nombre del archivo
+                    </p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar">
+                </button>
+            </div>
+
+            <!-- Contenido -->
+            <div class="modal-body">
+                <!-- Reproductor multimedia -->
+                <div class="playlist-preview-container">
+                    <video id="playlistPreviewVideo" class="playlist-preview-video" controls playsinline preload="none">
+                    </video>
+                    <!-- Preparado para imágenes -->
+                    <img id="playlistPreviewImagen" class="playlist-preview-image d-none" alt="Vista previa multimedia">
+                </div>
+
+                <!-- Información del archivo -->
+                <div class="playlist-preview-details mt-3">
+                    <div class="row g-3">
+                        <!-- Formato -->
+                        <div class="col-6 col-md-4">
+                            <div class="playlist-preview-detail">
+                                <i class="fa-solid fa-file-video"></i>
+                                <div>
+                                    <div class="playlist-preview-label">
+                                        Formato
+                                    </div>
+                                    <div class="playlist-preview-value" id="playlistPreviewFormato">
+                                        —
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Duración -->
+                        <div class="col-6 col-md-4">
+                            <div class="playlist-preview-detail">
+                                <i class="fa-regular fa-clock"></i>
+                                <div>
+                                    <div class="playlist-preview-label">
+                                        Duración
+                                    </div>
+                                    <div class="playlist-preview-value" id="playlistPreviewDuracion">
+                                        —
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tipo de archivo -->
+                        <div class="col-12 col-md-4">
+                            <div class="playlist-preview-detail">
+                                <i class="fa-solid fa-photo-film"></i>
+                                <div>
+                                    <div class="playlist-preview-label">
+                                        Tipo de archivo
+                                    </div>
+                                    <div class="playlist-preview-value" id="playlistPreviewTipo">
+                                        —
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- Acciones -->
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    Cerrar
+                </button>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- ======================================================
+     MODAL - CAMBIO DE ESTATUS DE PLAYLIST
+     ====================================================== -->
+<div class="modal fade" id="modalEstatusPlaylist" tabindex="-1" aria-labelledby="playlistEstatusTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content playlist-status-modal">
+            <div class="modal-header border-0 p-0">
+                <button type="button" class="btn-close playlist-status-close" data-bs-dismiss="modal" aria-label="Cerrar">
+                </button>
+            </div>
+
+            <div class="modal-body text-center">
+
+                <h5 class="playlist-status-title" id="playlistEstatusTitulo">
+                    Cambiar estatus de playlist
+                </h5>
+                <p class="playlist-status-description"
+                   id="playlistEstatusDescripcion">
+                </p>
+
+                <!-- Transición de estatus -->
+                <div class="playlist-status-transition">
+                    <!-- Estatus actual -->
+                    <div class="playlist-status-state" id="playlistEstatusActual">
+
+                        <div class="playlist-status-circle">
+                            <i class="fa-solid"></i>
+                        </div>
+                        <span class="playlist-status-label"></span>
+
+                    </div>
+
+                    <!-- Separador -->
+                    <div class="playlist-status-arrow">
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </div>
+
+                    <!-- Nuevo estatus -->
+                    <div class="playlist-status-state" id="playlistEstatusNuevo">
+                        <div class="playlist-status-circle">
+                            <i class="fa-solid"></i>
+                        </div>
+                        <span class="playlist-status-label"></span>
+                    </div>
+
+                </div>
+
+                <!-- Mensaje informativo -->
+                <p class="playlist-status-notice" id="playlistEstatusMensaje">
+                </p>
+
+                <!-- Botones -->
+                <div class="row g-2 mt-4">
+
+                    <div class="col-6">
+                        <button type="button" class="m-btn m-btn--ghost w-100" data-bs-dismiss="modal">
+                            Cancelar
+                        </button>
+                    </div>
+                    <div class="col-6">
+                        <button type="button" class="m-btn playlist-status-confirm w-100" id="btnConfirmarEstatusPlaylist">
+                            Confirmar
+                        </button>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+@section scripts {
+    <script src="~/Scripts/Contenido/PlaylistEditor.js"></script>
+    <script src="~/Scripts/Contenido/PlaylistSelector.js"></script>
+    <script src="~/Scripts/Contenido/PlaylistMultimedia.js"></script>
+}
+
+

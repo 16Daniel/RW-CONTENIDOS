@@ -30,6 +30,12 @@ namespace DigitalSignagePWeb.Controllers
             return View();
         }
 
+        // GET: PlaylistMultimedia
+        public ActionResult PlaylistMultimedia()
+        {
+            return View();
+        }
+
         #endregion
 
         #region Metodos Biblioteca Multimedia
@@ -1738,5 +1744,509 @@ namespace DigitalSignagePWeb.Controllers
         }
 
         #endregion
+
+        #region Metodos Playlists
+
+        /// <summary>
+        /// Consulta las playlists registradas, aplicando filtros
+        /// opcionales de búsqueda y estatus.
+        /// </summary>
+        /// <param name="busqueda">Nombre parcial de la playlist.</param>
+        /// <param name="id_estatus">Identificador del estatus opcional.</param>
+        /// <returns>Listado de playlists en formato JSON.</returns>
+        [HttpGet]
+        [Authorize]
+        public JsonResult ListarPlaylists(string busqueda = null, int? id_estatus = null)
+        {
+            try
+            {
+                // Normalizar el texto de búsqueda.
+                busqueda = string.IsNullOrWhiteSpace(busqueda) ? null : busqueda.Trim();
+
+                if (busqueda != null && busqueda.Length > 200)
+                    throw new ArgumentException(
+                        "La búsqueda no puede exceder 200 caracteres.");
+
+                // Validar el filtro de estatus.
+                if (!ModelState.IsValidField("id_estatus") || (id_estatus.HasValue && id_estatus != 1 && id_estatus != 2))
+                {
+                    throw new ArgumentException(
+                        "El estatus seleccionado no es válido.");
+                }
+
+                // Preparar los parámetros del procedimiento almacenado.
+                var parametros = new Dictionary<string, string>
+                {
+                    { "busqueda", busqueda },
+                    { "id_estatus", id_estatus?.ToString() }
+                };
+
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCBibliotecaPlaylistListar,
+                    parametros
+                );
+
+                // Validar la respuesta de SQL Server.
+                if (string.IsNullOrWhiteSpace(resultado))
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió información de las playlists.");
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(resultado);
+
+                var playlists = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Data = playlists
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message,
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        /// <summary>
+        /// Consulta los modos de reproducción disponibles
+        /// para la configuración de playlists.
+        /// </summary>
+        /// <returns>Catálogo de modos de reproducción en formato JSON.</returns>
+        [HttpGet]
+        [Authorize]
+        public JsonResult ListarModosReproduccion()
+        {
+            try
+            {
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCBibliotecaPlaylistListarModosReproduccion,
+                    null
+                );
+
+                // Validar la respuesta de SQL Server.
+                if (string.IsNullOrWhiteSpace(resultado))
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió los modos de reproducción.");
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(resultado);
+
+                var modos = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Data = modos
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message,
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        /// <summary>
+        /// Consulta el catálogo de estatus administrativos
+        /// disponibles para la administración de playlists.
+        /// </summary>
+        /// <returns>Catálogo de estatus en formato JSON.</returns>
+        [HttpGet]
+        [Authorize]
+        public JsonResult ListarEstatusPlaylist()
+        {
+            try
+            {
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCConsultaEstatusAdministrativo,
+                    null
+                );
+
+                // Validar la respuesta de SQL Server.
+                if (string.IsNullOrWhiteSpace(resultado))
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió el catálogo de estatus.");
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(resultado);
+
+                var estatus = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                estatus.RemoveAll(item => Convert.ToInt32(item["id_estatus"]) != 1 && Convert.ToInt32(item["id_estatus"]) != 2);
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Data = estatus
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message,
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        /// <summary>
+        /// Obtiene la información general de una playlist
+        /// y sus elementos multimedia en el orden registrado.
+        /// </summary>
+        /// <param name="id_playlist">Identificador de la playlist.</param>
+        /// <returns>Información y detalle de la playlist en formato JSON.</returns>
+        [HttpGet]
+        [Authorize]
+        public JsonResult ObtenerDetallePlaylist(int id_playlist)
+        {
+            try
+            {
+                // Validar el identificador solicitado.
+                if (!ModelState.IsValidField("id_playlist") || id_playlist <= 0)
+                {
+                    throw new ArgumentException(
+                        "El identificador de la playlist no es válido.");
+                }
+
+                var parametros = new Dictionary<string, string>
+                {
+                    { "id_playlist", id_playlist.ToString() }
+                };
+
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCBibliotecaPlaylistObtenerDetalle,
+                    parametros
+                );
+
+                // Validar la respuesta de SQL Server.
+                if (string.IsNullOrWhiteSpace(resultado))
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió información de la playlist.");
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(resultado);
+
+                var detalle = JsonConvert.DeserializeObject
+                    <List<Dictionary<string, object>>>(resultado);
+
+                if (detalle == null || detalle.Count == 0)
+                    throw new InvalidOperationException(
+                        "No se encontró la playlist solicitada.");
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Data = detalle
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message,
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        /// <summary>
+        /// Crea o actualiza una playlist junto con sus elementos
+        /// multimedia y su orden de reproducción.
+        /// </summary>
+        /// <param name="id_playlist">NULL para crear o identificador para editar.</param>
+        /// <param name="nombre">Nombre de la playlist.</param>
+        /// <param name="descripcion">Descripción opcional.</param>
+        /// <param name="id_modo_reproduccion">Modo de reproducción.</param>
+        /// <param name="archivos_json">Arreglo JSON de identificadores de archivos.</param>
+        /// <returns>Resultado de la operación y playlist registrada.</returns>
+        [HttpPost]
+        [Authorize]
+        public JsonResult GuardarPlaylist(int? id_playlist, string nombre, string descripcion, int id_modo_reproduccion, string archivos_json, string version_registro = null)
+        {
+            try
+            {
+                // Validar la sesión del usuario.
+                if (!int.TryParse(Convert.ToString(Session["id_usuario"]), out int idUsuario) || idUsuario <= 0)
+                {
+                    throw new UnauthorizedAccessException(
+                        "La sesión ha expirado o el usuario no es válido.");
+                }
+
+                // Validar el identificador de la playlist.
+                if (!ModelState.IsValidField("id_playlist") || (id_playlist.HasValue && id_playlist.Value <= 0))
+                {
+                    throw new ArgumentException(
+                        "El identificador de la playlist no es válido.");
+                }
+
+                // Validar y normalizar el nombre.
+                nombre = nombre?.Trim();
+
+                if (string.IsNullOrWhiteSpace(nombre))
+                    throw new ArgumentException(
+                        "El nombre de la playlist es obligatorio.");
+
+                if (nombre.Length > 200)
+                    throw new ArgumentException(
+                        "El nombre no puede exceder 200 caracteres.");
+
+                // Normalizar la descripción.
+                descripcion = string.IsNullOrWhiteSpace(descripcion) ? null : descripcion.Trim();
+
+                if (descripcion != null && descripcion.Length > 500)
+                    throw new ArgumentException(
+                        "La descripción no puede exceder 500 caracteres.");
+
+                // Validar el modo de reproducción.
+                if (!ModelState.IsValidField("id_modo_reproduccion") ||
+                    id_modo_reproduccion <= 0)
+                {
+                    throw new ArgumentException(
+                        "El modo de reproducción no es válido.");
+                }
+
+                // Validar que se recibió el arreglo de archivos.
+                // Una playlist vacía debe enviarse como [].
+                if (string.IsNullOrWhiteSpace(archivos_json))
+                {
+                    throw new ArgumentException(
+                        "No se recibió la información de los archivos.");
+                }
+
+                // Validar la versión del registro cuando se trata de una edición.
+                if (id_playlist.HasValue &&
+                    (string.IsNullOrEmpty(version_registro) ||
+                     !System.Text.RegularExpressions.Regex.IsMatch(
+                         version_registro, @"\A0x[0-9a-fA-F]{16}\z")))
+                {
+                    throw new ArgumentException(
+                        "La versión de la playlist no es válida. Actualiza la información.");
+                }
+
+                // Preparar los parámetros del procedimiento almacenado.
+                var parametros = new Dictionary<string, string>
+                {
+                    { "id_playlist", id_playlist?.ToString() },
+                    { "nombre", nombre },
+                    { "descripcion", descripcion },
+                    { "id_modo_reproduccion", id_modo_reproduccion.ToString() },
+                    { "archivos_json", archivos_json },
+                    { "id_usuario", idUsuario.ToString() },
+                    { "version_registro", version_registro }
+                };
+
+                // Registrar o actualizar la playlist.
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCBibliotecaPlaylistGuardar,
+                    parametros
+                );
+
+                // Validar la respuesta de SQL Server.
+                if (string.IsNullOrWhiteSpace(resultado))
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió información de la playlist.");
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(resultado);
+
+                var registros = JsonConvert.DeserializeObject
+                    <List<Dictionary<string, object>>>(resultado);
+
+                if (registros == null || registros.Count != 1)
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió un resultado válido.");
+
+                var playlist = registros[0];
+
+                // Confirmar el identificador de la playlist registrada.
+                if (!playlist.ContainsKey("id_playlist") || !int.TryParse(Convert.ToString(playlist["id_playlist"]), out int idPlaylistResultado) || idPlaylistResultado <= 0)
+                {
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió un identificador de playlist válido.");
+                }
+
+                if (id_playlist.HasValue && idPlaylistResultado != id_playlist.Value)
+                {
+                    throw new InvalidOperationException(
+                        "El identificador devuelto no coincide con el solicitado.");
+                }
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Message = id_playlist.HasValue
+                        ? "Playlist actualizada correctamente."
+                        : "Playlist creada correctamente.",
+                    Data = playlist
+                });
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message,
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+                });
+            }
+        }
+
+        /// <summary>
+        /// Activa o desactiva una playlist registrada.
+        /// Las reglas de negocio se validan en SQL Server.
+        /// </summary>
+        /// <param name="id_playlist">Identificador de la playlist.</param>
+        /// <param name="id_estatus">1: Activo, 2: Inactivo.</param>
+        /// <returns>Resultado del cambio de estatus.</returns>
+        [HttpPost]
+        [Authorize]
+        public JsonResult CambiarEstatusPlaylist(int id_playlist, int id_estatus, string version_registro)
+        {
+            try
+            {
+                // Validar la sesión del usuario.
+                if (!int.TryParse(Convert.ToString(Session["id_usuario"]), out int idUsuario) || idUsuario <= 0)
+                {
+                    throw new UnauthorizedAccessException(
+                        "La sesión ha expirado o el usuario no es válido.");
+                }
+
+                // Validar el identificador de la playlist.
+                if (!ModelState.IsValidField("id_playlist") || id_playlist <= 0)
+                {
+                    throw new ArgumentException(
+                        "El identificador de la playlist no es válido.");
+                }
+
+                // Validar el estatus solicitado.
+                if (!ModelState.IsValidField("id_estatus") ||
+                    (id_estatus != 1 && id_estatus != 2))
+                {
+                    throw new ArgumentException(
+                        "El estatus seleccionado no es válido.");
+                }
+
+                // Validar la versión del registro.
+                if (string.IsNullOrEmpty(version_registro) ||
+                    !System.Text.RegularExpressions.Regex.IsMatch(
+                        version_registro, @"\A0x[0-9a-fA-F]{16}\z"))
+                {
+                    throw new ArgumentException(
+                        "La versión de la playlist no es válida. Actualiza la información.");
+                }
+
+                // Preparar los parámetros del procedimiento almacenado.
+                var parametros = new Dictionary<string, string>
+                {
+                    { "id_playlist", id_playlist.ToString() },
+                    { "id_estatus", id_estatus.ToString() },
+                    { "id_usuario", idUsuario.ToString() },
+                    { "version_registro", version_registro }
+                };
+
+                // Ejecutar el cambio de estatus.
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCBibliotecaPlaylistCambiarEstatus,
+                    parametros
+                );
+
+                // Validar la respuesta de SQL Server.
+                if (string.IsNullOrWhiteSpace(resultado))
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió información del cambio de estatus.");
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(resultado);
+
+                var registros = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                if (registros == null || registros.Count != 1)
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió un resultado válido.");
+
+                var playlist = registros[0];
+
+                // Confirmar que el resultado corresponde a la playlist.
+                if (!playlist.ContainsKey("id_playlist") || !int.TryParse(Convert.ToString(playlist["id_playlist"]), out int idPlaylistResultado) || idPlaylistResultado != id_playlist)
+                {
+                    throw new InvalidOperationException(
+                        "El identificador devuelto no coincide con el solicitado.");
+                }
+
+                // Confirmar que se aplicó el estatus solicitado.
+                if (!playlist.ContainsKey("id_estatus") || !int.TryParse(Convert.ToString(playlist["id_estatus"]), out int idEstatusResultado) || idEstatusResultado != id_estatus)
+                {
+                    throw new InvalidOperationException(
+                        "El estatus devuelto no coincide con el solicitado.");
+                }
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Message = id_estatus == 1
+                        ? "Playlist activada correctamente."
+                        : "Playlist desactivada correctamente.",
+                    Data = playlist
+                });
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message,
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+                });
+            }
+        }
+
+        #endregion
+
+
     }
 }

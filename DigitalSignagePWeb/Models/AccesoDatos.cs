@@ -136,14 +136,33 @@ namespace DigitalSignagePWeb.Models
 
         // Obtiene la informacion por filtros aplicados para la busqueda de contenido
         public string GCBibliotecaBuscarContenido { get { return "EXEC SpOpMxDS_Biblioteca_BuscarContenido @busqueda, @id_tipo_elemento, @id_tipo_archivo, @id_formato_archivo, @max_resultados"; } }
-               
+
         #endregion
 
-        #region Agent
-        /// <summary>
-        /// Registra un nuevo token de autenticación para un Player,
-        /// utilizando su hash SHA-256.
-        /// </summary>
+        #region Playlists
+
+        // SP para consultar playlists aplicando filtros de búsqueda y estatus.
+        public string GCBibliotecaPlaylistListar { get { return "EXEC SpOpMxDS_Biblioteca_Playlist_Listar @busqueda, @id_estatus"; } }
+
+        // SP para consultar los modos de reproducción disponibles.
+        public string GCBibliotecaPlaylistListarModosReproduccion { get { return "EXEC SpOpMxDS_Biblioteca_Playlist_ListarModosReproduccion"; } }
+
+        // SP para consultar la información y los videos de una playlist.
+        public string GCBibliotecaPlaylistObtenerDetalle { get { return "EXEC SpOpMxDS_Biblioteca_Playlist_ObtenerDetalle @id_playlist"; } }
+
+        // SP para crear o actualizar una playlist y sus elementos multimedia.
+        public string GCBibliotecaPlaylistGuardar { get { return "EXEC SpOpMxDS_Biblioteca_Playlist_Guardar @id_playlist, @nombre, @descripcion, @id_modo_reproduccion, @archivos_json, @id_usuario, @version_registro"; } }
+
+        // SP para activar o desactivar una playlist.
+        public string GCBibliotecaPlaylistCambiarEstatus { get { return "EXEC SpOpMxDS_Biblioteca_Playlist_CambiarEstatus @id_playlist, @id_estatus, @id_usuario, @version_registro"; } }
+
+        #endregion
+
+                #region Agent
+                /// <summary>
+                /// Registra un nuevo token de autenticación para un Player,
+                /// utilizando su hash SHA-256.
+                /// </summary>
         public string GCEmitirTokenPlayer
         {
             get
