@@ -304,16 +304,16 @@
 
             const presentacion = this.obtenerPresentacionModo(modo.codigo);
             const $opcion = $(`
-            <label class="playlist-mode-option">
-                <input type="radio" name="modoReproduccion" class="playlist-mode-radio">
-                <i class="fa-solid playlist-mode-icon"></i>
-                <span class="playlist-mode-info">
-                    <span class="playlist-mode-name"></span>
-                    <span class="playlist-mode-description"></span>
-                </span>
-                <i class="fa-solid fa-circle-check playlist-mode-check"></i>
-            </label>
-        `);
+                <label class="playlist-mode-option">
+                    <input type="radio" name="modoReproduccion" class="playlist-mode-radio" required>
+                    <i class="fa-solid playlist-mode-icon"></i>
+                    <span class="playlist-mode-info">
+                        <span class="playlist-mode-name"></span>
+                        <span class="playlist-mode-description"></span>
+                    </span>
+                    <i class="fa-solid fa-circle-check playlist-mode-check"></i>
+                </label>
+            `);
 
             $opcion.find('input').val(modo.id_modo_reproduccion);
             $opcion.find('.playlist-mode-icon').addClass(presentacion.icono);
@@ -525,6 +525,10 @@
 
             // Identificador de la playlist.
             $tarjeta.attr('data-id-playlist', playlist.id_playlist);
+
+            // Color de identificación de la playlist.
+            $tarjeta.css('--playlist-color', this.normalizarColorPlaylist(playlist.color_hex));
+
             // Información general.
             $tarjeta.find('.playlist-card-name').text(playlist.nombre);
             $tarjeta.find('.playlist-card-description').text(playlist.descripcion || 'Sin descripción');
@@ -659,9 +663,9 @@
     }
 
     /**
-     * Ejecuta el cambio de estatus confirmado por el usuario.
-     * Actualiza el listado y los indicadores después de guardar.
-     */
+    * Ejecuta el cambio de estatus confirmado por el usuario.
+    * Actualiza el listado y los indicadores después de guardar.
+    */
     async cambiarEstatusPlaylist() {
 
         if (this.cambioEstatusEnProceso || !this.playlistCambioEstatus) {
@@ -724,6 +728,20 @@
             $boton.prop('disabled', false);
 
         }
+
+    }
+
+    /**
+    * Valida y normaliza un color hexadecimal de playlist.
+    * @param {string} color Color recibido.
+    * @returns {string} Color válido o color predeterminado.
+    */
+    normalizarColorPlaylist(color) {
+
+        if (typeof color !== 'string' || color.length !== 7 || !/^#[0-9a-fA-F]{6}$/.test(color)) {
+            return '#94A3B8';
+        }
+        return color.toUpperCase();
 
     }
         

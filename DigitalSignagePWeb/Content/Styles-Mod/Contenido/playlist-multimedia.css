@@ -3,7 +3,7 @@
    ========================================================== */
 
 /* ==========================================================
-   1. PANEL PRINCIPAL
+   01. PANEL PRINCIPAL E INDICADORES KPI
    ========================================================== */
 
 #playlist-multimedia .playlist-panel {
@@ -13,10 +13,6 @@
     padding: 0;
     overflow: hidden;
 }
-
-/* ==========================================================
-   INDICADORES KPI
-   ========================================================== */
 
 body.app #playlist-multimedia .playlist-kpi-active {
     color: var(--m-success);
@@ -39,7 +35,7 @@ body.app #playlist-multimedia .card-hover {
     }
 
 /* ==========================================================
-   2. BARRA DE HERRAMIENTAS
+   02. BARRA DE HERRAMIENTAS Y FILTROS
    ========================================================== */
 
 #playlist-multimedia .playlist-toolbar {
@@ -52,11 +48,6 @@ body.app #playlist-multimedia .card-hover {
     font-weight: 500;
     color: #788291;
 }
-
-
-/* ==========================================================
-   3. FILTROS
-   ========================================================== */
 
 #playlist-multimedia .playlist-filters {
     padding: 16px 20px;
@@ -76,7 +67,6 @@ body.app #playlist-multimedia .card-hover {
             border-color: #ffcc66;
             box-shadow: 0 0 0 3px rgba(255, 193, 7, 0.12);
         }
-
 
 /* Buscador */
 
@@ -99,7 +89,7 @@ body.app #playlist-multimedia .card-hover {
     }
 
 /* ==========================================================
-   4. BOTONES DE ACCIÓN
+   03. BOTONES DE ACCIÓN
    ========================================================== */
 
 #playlist-multimedia .playlist-btn-action,
@@ -138,20 +128,19 @@ body.app #playlist-multimedia .card-hover {
     }
 
 /* ==========================================================
-   6. CONTENEDOR DE TARJETAS
+   04. LISTADO Y TARJETAS DE PLAYLISTS
    ========================================================== */
 
 #playlist-multimedia .playlist-cards {
     padding: 0 20px 20px;
+    container-name: playlist-list;
+    container-type: inline-size;
 }
-
-/* ==========================================================
-   TARJETAS DE PLAYLISTS
-   ========================================================== */
 
 #playlist-multimedia .playlist-card {
     background-color: #f8f9fb;
     border: 1px solid #e8eaee;
+    border-left: 5px solid var(--playlist-color, #94A3B8);
     border-radius: 11px;
     padding: 16px;
     margin-bottom: 12px;
@@ -165,10 +154,10 @@ body.app #playlist-multimedia .card-hover {
     #playlist-multimedia .playlist-card:hover {
         background-color: #ffffff;
         border-color: #e5c77d;
+        border-left-color: var(--playlist-color, #94A3B8);
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
         cursor: pointer;
     }
-
 
 /* Icono principal */
 
@@ -184,7 +173,6 @@ body.app #playlist-multimedia .card-hover {
     font-size: 21px;
     flex-shrink: 0;
 }
-
 
 /* Información general */
 
@@ -212,7 +200,6 @@ body.app #playlist-multimedia .card-hover {
     margin-top: 6px;
 }
 
-
 /* Información de reproducción */
 
 #playlist-multimedia .playlist-card-label {
@@ -227,7 +214,6 @@ body.app #playlist-multimedia .card-hover {
     color: #353b45;
     font-variant-numeric: tabular-nums;
 }
-
 
 /* Indicadores de estatus */
 
@@ -260,7 +246,6 @@ body.app #playlist-multimedia .card-hover {
     background-color: #e9edf2;
 }
 
-
 /* Botón editar */
 
 #playlist-multimedia .playlist-btn-edit {
@@ -269,15 +254,6 @@ body.app #playlist-multimedia .card-hover {
     padding: 0 10px;
     gap: 7px;
     font-size: 12px;
-}
-
-/* ==========================================================
-   DISTRIBUCIÓN RESPONSIVE DE PLAYLISTS
-   ========================================================== */
-
-#playlist-multimedia .playlist-cards {
-    container-name: playlist-list;
-    container-type: inline-size;
 }
 
 /* Distribución horizontal */
@@ -319,7 +295,7 @@ body.app #playlist-multimedia .card-hover {
 }
 
 /* ==========================================================
-   EDITOR DE PLAYLISTS
+   05. EDITOR - PANELES Y CAMPOS
    ========================================================== */
 
 #playlist-multimedia .playlist-editor-panel {
@@ -345,7 +321,6 @@ body.app #playlist-multimedia .card-hover {
     padding: 20px;
 }
 
-
 /* Campos del editor */
 
 #playlistVistaEditor .form-label {
@@ -369,14 +344,12 @@ body.app #playlist-multimedia .card-hover {
     resize: vertical;
 }
 
-
 /* Contador de caracteres */
 
 #playlist-multimedia .playlist-character-counter {
     font-size: 11px;
     color: var(--m-text-muted);
 }
-
 
 /* Resumen de playlist */
 
@@ -393,7 +366,103 @@ body.app #playlist-multimedia .card-hover {
 }
 
 /* ==========================================================
-   EDITOR - CONTENIDO MULTIMEDIA
+   06. EDITOR - MODOS DE REPRODUCCIÓN
+   ========================================================== */
+
+#playlist-multimedia .playlist-mode-option {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    margin: 0;
+    border: 1px solid #e0e5ed;
+    border-radius: 8px;
+    background-color: #ffffff;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+/* Radio accesible */
+
+#playlist-multimedia .playlist-mode-radio {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+/* Icono del modo */
+
+#playlist-multimedia .playlist-mode-icon {
+    width: 22px;
+    font-size: 17px;
+    text-align: center;
+    color: #94a3b8;
+    flex-shrink: 0;
+}
+
+/* Información */
+
+#playlist-multimedia .playlist-mode-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    min-width: 0;
+}
+
+#playlist-multimedia .playlist-mode-name {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#playlist-multimedia .playlist-mode-description {
+    font-size: 12px;
+    color: var(--m-text-muted);
+}
+
+/* Indicador de selección */
+
+#playlist-multimedia .playlist-mode-check {
+    font-size: 15px;
+    color: #cbd5e1;
+    flex-shrink: 0;
+}
+
+/* Hover */
+
+#playlist-multimedia .playlist-mode-option:hover {
+    background-color: #fffaf0;
+    border-color: #ffcc66;
+}
+
+/* Modo seleccionado */
+
+#playlist-multimedia .playlist-mode-option:has(input:checked) {
+    background-color: #fff8e7;
+    border-color: #ffaa00;
+}
+
+    #playlist-multimedia .playlist-mode-option:has(input:checked)
+    .playlist-mode-icon {
+        color: #b67a00;
+    }
+
+    #playlist-multimedia .playlist-mode-option:has(input:checked)
+    .playlist-mode-check {
+        color: #e6a000;
+    }
+
+/* Navegación mediante teclado */
+
+#playlist-multimedia .playlist-mode-option:has(input:focus-visible) {
+    outline: 2px solid #ffaa00;
+    outline-offset: 2px;
+}
+
+/* ==========================================================
+   07. EDITOR - CONTENIDO MULTIMEDIA
    ========================================================== */
 
 /* Indicaciones de ordenamiento */
@@ -405,7 +474,6 @@ body.app #playlist-multimedia .card-hover {
     font-size: 12px;
     color: var(--m-text-muted);
 }
-
 
 /* Estado vacío */
 
@@ -448,7 +516,6 @@ body.app #playlist-multimedia .card-hover {
     margin: 0;
 }
 
-
 /* Contador de videos */
 
 #playlist-multimedia .playlist-editor-counter {
@@ -456,8 +523,24 @@ body.app #playlist-multimedia .card-hover {
     color: var(--m-text-muted);
 }
 
+/* Contenedor desplazable de videos de la playlist. */
+#playlist-multimedia #playlistEditorVideos {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 500px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 6px;
+    scrollbar-width: thin;
+}
+
+#playlist-multimedia .playlist-editor-panel-body {
+    min-height: 0;
+}
+
+
 /* ==========================================================
-   EDITOR - TARJETAS DE VIDEOS
+   08. EDITOR - TARJETAS DE VIDEOS Y SORTABLEJS
    ========================================================== */
 
 #playlist-multimedia .playlist-video-card {
@@ -471,7 +554,6 @@ body.app #playlist-multimedia .card-hover {
     #playlist-multimedia .playlist-video-card:hover {
         border-color: #ffcc66;
     }
-
 
 /* Agarradera de ordenamiento */
 
@@ -493,7 +575,6 @@ body.app #playlist-multimedia .card-hover {
     #playlist-multimedia .playlist-video-handle:active {
         cursor: grabbing;
     }
-
 
 /* Miniatura multimedia */
 
@@ -518,7 +599,6 @@ body.app #playlist-multimedia .card-hover {
         object-fit: contain;
     }
 
-
 /* Información multimedia */
 
 #playlist-multimedia .playlist-video-info {
@@ -539,7 +619,6 @@ body.app #playlist-multimedia .card-hover {
     color: var(--m-text-muted);
     margin-top: 4px;
 }
-
 
 /* Posición y acciones */
 
@@ -567,7 +646,6 @@ body.app #playlist-multimedia .card-hover {
     flex-shrink: 0;
 }
 
-
 /* Botón retirar video */
 
 #playlist-multimedia .playlist-video-remove {
@@ -580,14 +658,12 @@ body.app #playlist-multimedia .card-hover {
         color: #c52d28;
     }
 
-
 /* Botones deshabilitados */
 
 #playlist-multimedia .playlist-video-footer button:disabled {
     opacity: 0.4;
     cursor: not-allowed;
 }
-
 
 /* Estados de arrastre - SortableJS */
 
@@ -607,7 +683,7 @@ body.app #playlist-multimedia .card-hover {
 }
 
 /* ==========================================================
-   MODAL - SELECTOR DE CONTENIDO MULTIMEDIA
+   09. MODAL - SELECTOR MULTIMEDIA
    ========================================================== */
 
 #modalSelectorMultimedia .modal-content {
@@ -711,6 +787,18 @@ body.app #playlist-multimedia .card-hover {
             opacity: 0.5;
             cursor: not-allowed;
         }
+
+/* Navegación del selector multimedia */
+#playlistSelectorBreadcrumb .playlist-breadcrumb-link {
+    padding: 6px 8px;
+    border-radius: 6px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+    #playlistSelectorBreadcrumb .playlist-breadcrumb-link:not(:disabled):hover {
+        background-color: #f2f4f6;
+        color: #252b36;
+    }
 
 /* Contenedores y estado vacío */
 #modalSelectorMultimedia .playlist-selector-items {
@@ -915,7 +1003,7 @@ body.app #playlist-multimedia .card-hover {
 }
 
 /* ==========================================================
-   MODAL - VISTA PREVIA MULTIMEDIA
+   10. MODAL - VISTA PREVIA MULTIMEDIA
    ========================================================== */
 
 #modalPlaylistVistaPrevia .modal-content {
@@ -940,7 +1028,6 @@ body.app #playlist-multimedia .card-hover {
     overflow-wrap: anywhere;
 }
 
-
 /* Contenedor multimedia */
 
 #modalPlaylistVistaPrevia .playlist-preview-container {
@@ -962,7 +1049,6 @@ body.app #playlist-multimedia .card-hover {
     height: 100%;
     object-fit: contain;
 }
-
 
 /* Información multimedia */
 
@@ -1006,104 +1092,8 @@ body.app #playlist-multimedia .card-hover {
 }
 
 /* ==========================================================
-   EDITOR - MODOS DE REPRODUCCIÓN
+   11. MODAL - CAMBIO DE ESTATUS
    ========================================================== */
-
-#playlist-multimedia .playlist-mode-option {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px;
-    margin: 0;
-    border: 1px solid #e0e5ed;
-    border-radius: 8px;
-    background-color: #ffffff;
-    cursor: pointer;
-    transition: background-color 0.2s ease, border-color 0.2s ease;
-}
-
-/* Radio accesible */
-
-#playlist-multimedia .playlist-mode-radio {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0;
-}
-
-/* Icono del modo */
-
-#playlist-multimedia .playlist-mode-icon {
-    width: 22px;
-    font-size: 17px;
-    text-align: center;
-    color: #94a3b8;
-    flex-shrink: 0;
-}
-
-/* Información */
-
-#playlist-multimedia .playlist-mode-info {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    flex: 1;
-    min-width: 0;
-}
-
-#playlist-multimedia .playlist-mode-name {
-    font-size: 13px;
-    font-weight: 600;
-}
-
-#playlist-multimedia .playlist-mode-description {
-    font-size: 12px;
-    color: var(--m-text-muted);
-}
-
-/* Indicador de selección */
-
-#playlist-multimedia .playlist-mode-check {
-    font-size: 15px;
-    color: #cbd5e1;
-    flex-shrink: 0;
-}
-
-/* Hover */
-
-#playlist-multimedia .playlist-mode-option:hover {
-    background-color: #fffaf0;
-    border-color: #ffcc66;
-}
-
-/* Modo seleccionado */
-
-#playlist-multimedia .playlist-mode-option:has(input:checked) {
-    background-color: #fff8e7;
-    border-color: #ffaa00;
-}
-
-    #playlist-multimedia .playlist-mode-option:has(input:checked)
-    .playlist-mode-icon {
-        color: #b67a00;
-    }
-
-    #playlist-multimedia .playlist-mode-option:has(input:checked)
-    .playlist-mode-check {
-        color: #e6a000;
-    }
-
-/* Navegación mediante teclado */
-
-#playlist-multimedia .playlist-mode-option:has(input:focus-visible) {
-    outline: 2px solid #ffaa00;
-    outline-offset: 2px;
-}
-
-/* ======================================================
-   MODAL - CAMBIO DE ESTATUS DE PLAYLIST
-   ====================================================== */
 
 .playlist-status-modal {
     position: relative;
@@ -1142,11 +1132,6 @@ body.app #playlist-multimedia .card-hover {
     color: #64748b;
     overflow-wrap: anywhere;
 }
-
-
-/* ======================================================
-   TRANSICIÓN DE ESTATUS
-   ====================================================== */
 
 .playlist-status-transition {
     display: flex;
@@ -1197,7 +1182,6 @@ body.app #playlist-multimedia .card-hover {
     color: #dc3545;
 }
 
-
 /* Separador vertical con flecha */
 
 .playlist-status-arrow {
@@ -1216,7 +1200,6 @@ body.app #playlist-multimedia .card-hover {
         background-color: #cbd5e1;
     }
 
-
 /* Mensaje informativo */
 
 .playlist-status-notice {
@@ -1226,11 +1209,6 @@ body.app #playlist-multimedia .card-hover {
     line-height: 1.6;
 }
 
-
-/* ======================================================
-   BOTONES DE CONFIRMACIÓN
-   ====================================================== */
-
 .playlist-status-modal .m-btn {
     min-height: 45px;
 }
@@ -1239,7 +1217,6 @@ body.app #playlist-multimedia .card-hover {
     color: #fff;
     font-weight: 600;
 }
-
 
 /* Botón de confirmación de cambio de estatus */
 
@@ -1257,7 +1234,6 @@ body.app #playlist-multimedia .card-hover {
         color: #fff;
     }
 
-
 /* Operación en proceso */
 
 .playlist-status-confirm:disabled {
@@ -1265,10 +1241,112 @@ body.app #playlist-multimedia .card-hover {
     cursor: not-allowed;
 }
 
-
 /* ======================================================
-   ANIMACIÓN SECUENCIAL DE LOS ESTATUS
+   EDITOR - COLOR DE IDENTIFICACIÓN
    ====================================================== */
+
+#playlist-multimedia .playlist-color-section {
+    border: 1px solid #e0e5ec;
+    border-radius: 10px;
+    padding: 16px;
+}
+
+#playlist-multimedia .playlist-color-description {
+    font-size: 12px;
+    color: #64748b;
+}
+
+#playlist-multimedia .playlist-color-option {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    flex-shrink: 0;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    background-color: var(--option-color);
+    color: #ffffff;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+    #playlist-multimedia .playlist-color-option:hover {
+        transform: scale(1.1);
+    }
+
+    #playlist-multimedia .playlist-color-option.selected {
+        box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--option-color);
+    }
+
+    #playlist-multimedia .playlist-color-option i {
+        font-size: 12px;
+        visibility: hidden;
+        text-shadow: 0 1px 3px #334155;
+    }
+
+    #playlist-multimedia .playlist-color-option.selected i {
+        visibility: visible;
+    }
+
+#playlist-multimedia .playlist-color-custom-label {
+    font-size: 12px;
+    font-weight: 500;
+}
+
+#playlist-multimedia .playlist-color-hex {
+    font-size: 12px;
+    color: #64748b;
+}
+
+#playlist-multimedia #playlistEditorVideos:empty {
+    display: none;
+}
+
+#playlist-multimedia #playlistEditorEmpty {
+    flex-shrink: 0;
+}
+
+#playlist-multimedia .playlist-color-preview {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    background-color: #f8f9fb;
+    border: 1px solid #e0e5ec;
+    border-left: 5px solid var(--playlist-color, #94A3B8);
+    border-radius: 8px;
+}
+
+#playlist-multimedia .playlist-color-preview-name {
+    font-size: 13px;
+    font-weight: 600;
+}
+#playlist-multimedia #txtColorPlaylist {
+    width: 48px;
+    min-width: 48px;
+    max-width: 48px;
+    height: 38px;
+    padding: 4px;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    #playlist-multimedia .playlist-color-option {
+        transition: none;
+    }
+
+        #playlist-multimedia .playlist-color-option:hover {
+            transform: none;
+        }
+}
+
+/* ==========================================================
+   12. ANIMACIONES
+   ========================================================== */
 
 /* Primero vibra el estatus actual */
 
@@ -1286,20 +1364,6 @@ body.app #playlist-multimedia .card-hover {
         transform: translateX(3px);
     }
 }
-
-
-/* Hover de navegación del selector multimedia */
-/* Navegación del selector multimedia */
-#playlistSelectorBreadcrumb .playlist-breadcrumb-link {
-    padding: 6px 8px;
-    border-radius: 6px;
-    transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-    #playlistSelectorBreadcrumb .playlist-breadcrumb-link:not(:disabled):hover {
-        background-color: #f2f4f6;
-        color: #252b36;
-    }
 
 /* Después vibra el nuevo estatus */
 
@@ -1325,8 +1389,6 @@ body.app #playlist-multimedia .card-hover {
 #modalEstatusPlaylist.show #playlistEstatusNuevo .playlist-status-circle {
     animation: playlistStatusNext 4s infinite;
 }
-
-
 
 /* ANIMACIONES */
 
@@ -1354,7 +1416,9 @@ body.app #playlist-multimedia .card-hover {
     animation: playlistIconVibrate 0.12s linear 3;
 }
 
-/* RESPONSIVE */
+/* ==========================================================
+   13. DISEÑO RESPONSIVE
+   ========================================================== */
 
 @container playlist-list (max-width: 850px) {
     #playlist-multimedia .playlist-card-layout {
@@ -1493,7 +1557,6 @@ body.app #playlist-multimedia .card-hover {
     }
 }
 
-
 @container playlist-list (max-width: 850px) {
 
     #playlist-multimedia .playlist-card-actions .playlist-btn-icon {
@@ -1520,8 +1583,44 @@ body.app #playlist-multimedia .card-hover {
     }
 }
 
+@media (max-width: 767.98px) {
+    #playlistEditorVideos {
+        max-height: 400px;
+    }
+}
 
-/* ACCESIBILIDAD */
+
+/* Escritorio */
+@media (min-width: 1200px) {
+
+    #playlist-multimedia .col-xl-7 > .playlist-editor-panel {
+        position: absolute;
+        inset: 0 calc(var(--bs-gutter-x) * 0.5);
+    }
+
+    #playlist-multimedia #playlistEditorVideos {
+        flex: 0 1 auto;
+        max-height: none;
+    }
+}
+
+/* Tablets y dispositivos móviles */
+@media (max-width: 1199.98px) {
+
+    #playlist-multimedia .col-xl-7 > .playlist-editor-panel {
+        position: static;
+        height: auto !important;
+    }
+
+    #playlist-multimedia #playlistEditorVideos {
+        flex: none;
+        max-height: 500px;
+    }
+}
+
+/* ==========================================================
+   14. ACCESIBILIDAD
+   ========================================================== */
 
 @media (prefers-reduced-motion: reduce) {
     #playlist-multimedia .playlist-btn-action,
@@ -1544,9 +1643,6 @@ body.app #playlist-multimedia .card-hover {
             animation: none;
         }
 
-
-   
-
     #playlist-multimedia .playlist-mode-option {
         transition: none;
     }
@@ -1556,8 +1652,3 @@ body.app #playlist-multimedia .card-hover {
         animation: none;
     }
 }
-
-
-
-
-

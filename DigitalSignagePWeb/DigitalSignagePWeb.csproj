@@ -341,6 +341,7 @@
     <Content Include="Content\Admin\vendor\fontawesome-7.3.1\webfonts\fa-regular-400.woff2" />
     <Content Include="Content\Admin\vendor\fontawesome-7.3.1\webfonts\fa-solid-900.woff2" />
     <Content Include="Content\Admin\vendor\fontawesome-7.3.1\webfonts\fa-v4compatibility.woff2" />
+    <Content Include="Scripts\vendor\sortablejs\sortable.min.js" />
     <None Include="Scripts\jquery-3.7.0.intellisense.js" />
     <Content Include="Scripts\Contenido\BibliotecaMultimedia.js" />
     <Content Include="Scripts\Contenido\PlaylistEditor.js" />

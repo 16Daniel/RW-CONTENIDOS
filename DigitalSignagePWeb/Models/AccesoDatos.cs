@@ -151,7 +151,7 @@ namespace DigitalSignagePWeb.Models
         public string GCBibliotecaPlaylistObtenerDetalle { get { return "EXEC SpOpMxDS_Biblioteca_Playlist_ObtenerDetalle @id_playlist"; } }
 
         // SP para crear o actualizar una playlist y sus elementos multimedia.
-        public string GCBibliotecaPlaylistGuardar { get { return "EXEC SpOpMxDS_Biblioteca_Playlist_Guardar @id_playlist, @nombre, @descripcion, @id_modo_reproduccion, @archivos_json, @id_usuario, @version_registro"; } }
+        public string GCBibliotecaPlaylistGuardar { get { return "EXEC SpOpMxDS_Biblioteca_Playlist_Guardar @id_playlist, @nombre, @descripcion, @id_modo_reproduccion, @archivos_json, @id_usuario, @version_registro, @color_hex"; } }
 
         // SP para activar o desactivar una playlist.
         public string GCBibliotecaPlaylistCambiarEstatus { get { return "EXEC SpOpMxDS_Biblioteca_Playlist_CambiarEstatus @id_playlist, @id_estatus, @id_usuario, @version_registro"; } }

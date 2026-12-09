@@ -1995,10 +1995,11 @@ namespace DigitalSignagePWeb.Controllers
         /// <param name="descripcion">Descripción opcional.</param>
         /// <param name="id_modo_reproduccion">Modo de reproducción.</param>
         /// <param name="archivos_json">Arreglo JSON de identificadores de archivos.</param>
+        /// <param name="color_hex">Color de identificación de la playlist en formato #RRGGBB.</param>
         /// <returns>Resultado de la operación y playlist registrada.</returns>
         [HttpPost]
         [Authorize]
-        public JsonResult GuardarPlaylist(int? id_playlist, string nombre, string descripcion, int id_modo_reproduccion, string archivos_json, string version_registro = null)
+        public JsonResult GuardarPlaylist(int? id_playlist, string nombre, string descripcion, int id_modo_reproduccion, string archivos_json, string color_hex, string version_registro = null)
         {
             try
             {
@@ -2033,6 +2034,18 @@ namespace DigitalSignagePWeb.Controllers
                 if (descripcion != null && descripcion.Length > 500)
                     throw new ArgumentException(
                         "La descripción no puede exceder 500 caracteres.");
+
+                // Validar el color de identificación de la playlist.
+                if (string.IsNullOrEmpty(color_hex) ||
+                    !System.Text.RegularExpressions.Regex.IsMatch(
+                        color_hex, @"\A#[0-9a-fA-F]{6}\z"))
+                {
+                    throw new ArgumentException(
+                        "El color de identificación debe tener un formato hexadecimal válido (#RRGGBB).");
+                }
+
+                // Normalizar el color a mayúsculas.
+                color_hex = color_hex.ToUpperInvariant();
 
                 // Validar el modo de reproducción.
                 if (!ModelState.IsValidField("id_modo_reproduccion") ||
@@ -2069,7 +2082,8 @@ namespace DigitalSignagePWeb.Controllers
                     { "id_modo_reproduccion", id_modo_reproduccion.ToString() },
                     { "archivos_json", archivos_json },
                     { "id_usuario", idUsuario.ToString() },
-                    { "version_registro", version_registro }
+                    { "version_registro", version_registro },
+                    { "color_hex", color_hex }
                 };
 
                 // Registrar o actualizar la playlist.

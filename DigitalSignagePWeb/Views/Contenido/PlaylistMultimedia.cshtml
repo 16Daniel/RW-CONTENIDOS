@@ -171,14 +171,17 @@
                                 <i class="fa-solid fa-gear text-warning"></i>
                                 <h2>Información general</h2>
                             </div>
-                            <div class="playlist-editor-panel-body">
+                            <form  id="formInfoPlaylist" class="playlist-editor-panel-body" novalidate>
                                 <!-- Nombre -->
                                 <div class="mb-3">
                                     <label for="txtNombrePlaylist" class="form-label">
-                                        Nombre de la playlist
+                                        Nombre de la playlist 
                                         <span class="text-danger">*</span>
                                     </label>
                                     <input type="text" class="form-control" id="txtNombrePlaylist" maxlength="200" placeholder="Ingresa el nombre" required>
+                                    <div class="invalid-feedback">
+                                        Ingresa un nombre válido de hasta 200 caracteres.
+                                    </div>
                                 </div>
                                 <!-- Descripción -->
                                 <div class="mb-3">
@@ -186,9 +189,13 @@
                                         Descripción
                                     </label>
                                     <textarea class="form-control" id="txtDescripcionPlaylist" rows="4" maxlength="500" placeholder="Ingresa una descripción"></textarea>
+                                    <div class="invalid-feedback">
+                                        La descripción no puede superar los 500 caracteres.
+                                    </div>
                                     <div class="playlist-character-counter text-end mt-1">
                                         <span id="contadorDescripcionPlaylist">0</span> / 500
                                     </div>
+
                                 </div>
                                 <!-- Modos de reproducción -->
                                 <fieldset class="mb-0">
@@ -197,11 +204,55 @@
                                         <span class="text-danger">*</span>
                                     </legend>
                                     <!-- Catálogo dinámico de modos de reproducción -->
-                                    <div id="playlistModosReproduccion" class="d-flex flex-column gap-2">
+                                    <div id="playlistModosReproduccion" class="d-flex flex-column gap-2 pt-2">
 
                                     </div>
+                                    <div id="playlistErrorModo" class="invalid-feedback" role="alert">
+                                        Selecciona un modo de reproducción válido.
+                                    </div>
                                 </fieldset>
-                            </div>
+
+                                <!-- Color de identificación de la playlist -->
+                                <div class="playlist-color-section mt-3">
+
+                                    <label class="form-label">Color de identificación <span class="text-danger">*</span></label>
+                                    <p class="playlist-color-description mb-3">
+                                        Identifica visualmente la playlist en el listado
+                                        y en el calendario de contenidos.
+                                    </p>
+
+                                    <!-- Paleta de colores predefinidos -->
+                                    <div id="playlistPaletaColores" class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                                    </div>
+
+                                    <!-- Color personalizado -->
+                                    <div class="d-flex align-items-center gap-2">
+                                        <input type="color" id="txtColorPlaylist" class="form-control form-control-color" value="#94A3B8" title="Seleccionar color personalizado" aria-label="Color personalizado" required>
+                                        <div>
+                                            <div class="playlist-color-custom-label">Color personalizado</div>
+                                            <span id="playlistColorHex" class="playlist-color-hex">#94A3B8</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Vista previa del color -->
+                                    <div class="playlist-color-preview mt-3" id="playlistColorPreview">
+                                        <div class="playlist-card-icon">
+                                            <i class="fa-solid fa-list-ul"></i>
+                                        </div>
+                                        <div class="overflow-hidden">
+                                            <div id="playlistColorPreviewNombre" class="playlist-color-preview-name text-truncate">
+                                                Mi playlist
+                                            </div>
+                                            <div class="playlist-color-description">
+                                                Vista previa de identificación
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div id="playlistErrorColor" class="invalid-feedback" role="alert">
+                                        Selecciona un color de identificación válido.
+                                    </div>
+                                </div>
+                            </form>
                         </section>
 
                         <!-- Resumen de playlist -->
@@ -244,14 +295,14 @@
                     </div>
 
                     <!-- Panel derecho -->
-                    <div class="col-12 col-xl-7">
-                        <section class="m-card playlist-editor-panel h-100">
+                    <div class="col-12 col-xl-7 position-relative">
+                        <section class="m-card playlist-editor-panel h-100 d-flex flex-column">
                             <!-- Encabezado -->
                             <div class="playlist-editor-panel-header">
                                 <i class="fa-solid fa-list-ul text-warning"></i>
                                 <h2>Contenido multimedia</h2>
                             </div>
-                            <div class="playlist-editor-panel-body">
+                            <div class="playlist-editor-panel-body d-flex flex-column flex-grow-1">
                                 <!-- Agregar videos -->
                                 <button type="button" class="m-btn m-btn--primary playlist-btn-action w-100 mb-3" id="btnAgregarVideosPlaylist">
                                     <i class="fa-solid fa-plus me-2"></i>
