@@ -36,6 +36,12 @@ namespace DigitalSignagePWeb.Controllers
             return View();
         }
 
+        // GET: ProgramacionContenidosMultimedia
+        public ActionResult ProgramacionContenidosMultimedia()
+        {
+            return View();
+        }
+
         #endregion
 
         #region Metodos Biblioteca Multimedia
@@ -1745,7 +1751,7 @@ namespace DigitalSignagePWeb.Controllers
 
         #endregion
 
-        #region Metodos Playlists
+        #region Metodos Playlists Multimedia
 
         /// <summary>
         /// Consulta las playlists registradas, aplicando filtros
@@ -2100,8 +2106,7 @@ namespace DigitalSignagePWeb.Controllers
                 if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException(resultado);
 
-                var registros = JsonConvert.DeserializeObject
-                    <List<Dictionary<string, object>>>(resultado);
+                var registros = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
 
                 if (registros == null || registros.Count != 1)
                     throw new InvalidOperationException(
@@ -2261,6 +2266,11 @@ namespace DigitalSignagePWeb.Controllers
 
         #endregion
 
+        #region Metodos de Programación de contenidos Multimedia
+
+
+
+        #endregion
 
     }
 }

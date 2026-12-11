@@ -158,11 +158,39 @@ namespace DigitalSignagePWeb.Models
 
         #endregion
 
-                #region Agent
-                /// <summary>
-                /// Registra un nuevo token de autenticación para un Player,
-                /// utilizando su hash SHA-256.
-                /// </summary>
+        #region Programación de Contenidos
+
+        // SP para consultar la configuración general del calendario.
+        public string GCCalendarioObtenerConfiguracion { get { return "EXEC SpOpMxDS_Calendario_ObtenerConfiguracion @id_calendario"; } }
+
+        // SP para guardar la configuración general del calendario.
+        public string GCCalendarioGuardarConfiguracion { get { return "EXEC SpOpMxDS_Calendario_GuardarConfiguracion @id_calendario, @hora_apertura, @hora_cierre, @id_playlist_predeterminada, @id_usuario, @version_registro"; } }
+
+        // SP para consultar las programaciones de un calendario por período.
+        public string GCCalendarioListarProgramaciones { get { return "EXEC SpOpMxDS_Calendario_ListarProgramaciones @id_calendario, @fecha_inicio, @fecha_fin"; } }
+
+        // SP para consultar las cifras de los KPI's del calendario.
+        public string GCConsultaCifrasKPICalendario { get { return "EXEC SpOpMxDS_Calendario_ObtenerKPIs @id_calendario, @fecha_inicio, @fecha_fin"; } }
+
+        // SP para crear o actualizar una programación de contenido.
+        public string GCCalendarioGuardarProgramacion { get { return "EXEC SpOpMxDS_Calendario_GuardarProgramacion @id_programacion, @id_calendario, @id_playlist, @fecha_inicio, @fecha_fin, @id_usuario, @version_registro"; } }
+
+        // SP para eliminar una programación de contenido.
+        public string GCCalendarioEliminarProgramacion { get { return "EXEC SpOpMxDS_Calendario_EliminarProgramacion @id_programacion, @id_calendario, @id_usuario, @version_registro"; } }
+
+        // SP para validar las fechas destino y los conflictos de una replicación.
+        public string GCCalendarioValidarReplicacion { get { return "EXEC SpOpMxDS_Calendario_ValidarReplicacion @id_calendario, @fecha_origen, @fecha_inicio, @fecha_fin, @dias_semana, @id_usuario"; } }
+
+        // SP para replicar las programaciones conservando o reemplazando las existentes.
+        public string GCCalendarioReplicarProgramacion { get { return "EXEC SpOpMxDS_Calendario_ReplicarProgramacion @id_calendario, @fecha_origen, @fecha_inicio, @fecha_fin, @dias_semana, @id_usuario, @reemplazar_existentes, @huella_replicacion"; } }
+
+        #endregion
+
+        #region Agent
+        /// <summary>
+        /// Registra un nuevo token de autenticación para un Player,
+        /// utilizando su hash SHA-256.
+        /// </summary>
         public string GCEmitirTokenPlayer
         {
             get

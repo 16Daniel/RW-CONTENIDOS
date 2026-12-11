@@ -389,6 +389,7 @@
     <Content Include="Views\Dispositivos\ConfigurarDispositivos.cshtml" />
     <Content Include="Views\Contenido\BibliotecaMultimedia.cshtml" />
     <Content Include="Views\Contenido\PlaylistMultimedia.cshtml" />
+    <Content Include="Views\Contenido\ProgramacionContenidosMultimedia.cshtml" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="App_Data\" />
