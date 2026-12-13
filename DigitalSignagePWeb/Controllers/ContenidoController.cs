@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Web;
 using System.Web.Mvc;
 using System.Web.SessionState;
+using System.Globalization;
 
 namespace DigitalSignagePWeb.Controllers
 {
@@ -72,19 +73,19 @@ namespace DigitalSignagePWeb.Controllers
                 if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
                 {
                     return Json(new
-                        {
-                            Status = "ERROR",
-                            Message = resultado
-                        }, JsonRequestBehavior.AllowGet);
+                    {
+                        Status = "ERROR",
+                        Message = resultado
+                    }, JsonRequestBehavior.AllowGet);
                 }
 
                 var contenido = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
 
                 return Json(new
-                    {
-                        Status = "OK",
-                        Data = contenido
-                    }, JsonRequestBehavior.AllowGet);
+                {
+                    Status = "OK",
+                    Data = contenido
+                }, JsonRequestBehavior.AllowGet);
             }
             catch (Exception ex)
             {
@@ -168,7 +169,7 @@ namespace DigitalSignagePWeb.Controllers
                 }, JsonRequestBehavior.AllowGet);
             }
             catch (Exception ex)
-            {        
+            {
                 return Json(new
                 {
                     Status = "ERROR",
@@ -2268,6 +2269,735 @@ namespace DigitalSignagePWeb.Controllers
 
         #region Metodos de Programación de contenidos Multimedia
 
+        /// <summary>
+        /// Obtiene la configuración general del calendario,
+        /// incluyendo el horario operativo y la playlist predeterminada.
+        /// </summary>
+        /// <param name="id_calendario">Identificador del calendario.</param>
+        /// <returns>Configuración del calendario en formato JSON.</returns>
+        [HttpGet]
+        [Authorize]
+        public JsonResult ObtenerConfiguracionCalendario(int id_calendario)
+        {
+            try
+            {
+                if (!ModelState.IsValid || id_calendario <= 0)
+                    throw new ArgumentException(
+                        "El identificador del calendario no es válido.");
+
+                var parametros = new Dictionary<string, string>
+                {
+                    { "id_calendario", id_calendario.ToString() }
+                };
+
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCCalendarioObtenerConfiguracion,
+                    parametros
+                );
+
+                if (string.IsNullOrWhiteSpace(resultado))
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió la configuración del calendario.");
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(resultado);
+
+                var registros = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                if (registros == null || registros.Count != 1)
+                    throw new InvalidOperationException(
+                        "No se obtuvo una configuración válida del calendario.");
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Data = registros[0]
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message,
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        /// <summary>
+        /// Registra o actualiza la configuración general del calendario.
+        /// SQL Server valida el horario operativo, la playlist predeterminada
+        /// y los posibles conflictos con programaciones existentes.
+        /// </summary>
+        /// <param name="id_calendario">Identificador del calendario o NULL para creación.</param>
+        /// <param name="hora_apertura">Hora de inicio de operaciones.</param>
+        /// <param name="hora_cierre">Hora de finalización de operaciones.</param>
+        /// <param name="id_playlist_predeterminada">Playlist predeterminada.</param>
+        /// <param name="version_registro">Versión del registro para concurrencia.</param>
+        /// <returns>Resultado de la configuración guardada.</returns>
+        [HttpPost]
+        [Authorize]
+        public JsonResult GuardarConfiguracionCalendario(int? id_calendario, string hora_apertura, string hora_cierre, int id_playlist_predeterminada, string version_registro = null)
+        {
+            try
+            {
+                // Validar la sesión del usuario.
+                if (!int.TryParse(Convert.ToString(Session["id_usuario"]),
+                    out int idUsuario) || idUsuario <= 0)
+                {
+                    throw new UnauthorizedAccessException(
+                        "La sesión del usuario no es válida.");
+                }
+
+                // Validar los identificadores recibidos.
+                if (!ModelState.IsValid || (id_calendario.HasValue && id_calendario.Value <= 0) || id_playlist_predeterminada <= 0)
+                {
+                    throw new ArgumentException(
+                        "El calendario o la playlist predeterminada no son válidos.");
+                }
+
+                // Validar el formato de las horas.
+                string[] formatosHora = { @"hh\:mm", @"hh\:mm\:ss" };
+
+                if (!TimeSpan.TryParseExact(hora_apertura, formatosHora, CultureInfo.InvariantCulture, out TimeSpan apertura) || !TimeSpan.TryParseExact(hora_cierre, formatosHora, CultureInfo.InvariantCulture, out TimeSpan cierre))
+                {
+                    throw new ArgumentException(
+                        "El horario operativo no tiene un formato válido.");
+                }
+
+                if (apertura == cierre)
+                    throw new ArgumentException(
+                        "La hora de apertura y cierre no pueden ser iguales.");
+
+                // Validar la versión para actualizaciones.
+                if (id_calendario.HasValue && (string.IsNullOrWhiteSpace(version_registro) || version_registro.Length != 18))
+                {
+                    throw new ArgumentException(
+                        "La versión del calendario no es válida.");
+                }
+
+                var parametros = new Dictionary<string, string>
+                {
+                    { "id_calendario", id_calendario?.ToString() },
+                    { "hora_apertura", apertura.ToString(@"hh\:mm\:ss") },
+                    { "hora_cierre", cierre.ToString(@"hh\:mm\:ss") },
+                    { "id_playlist_predeterminada", id_playlist_predeterminada.ToString() },
+                    { "id_usuario", idUsuario.ToString() },
+                    { "version_registro", version_registro }
+                };
+
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCCalendarioGuardarConfiguracion,
+                    parametros
+                );
+
+                if (string.IsNullOrWhiteSpace(resultado))
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió información del calendario guardado.");
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(resultado);
+
+                var registros = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                if (registros == null || registros.Count != 1)
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió un resultado válido.");
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Message = "Configuración del calendario guardada correctamente.",
+                    Data = registros[0]
+                });
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message,
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+                });
+            }
+        }
+
+        /// <summary>
+        /// Consulta las programaciones de contenido correspondientes
+        /// al período visible del calendario.
+        /// </summary>
+        /// <param name="id_calendario">Identificador del calendario.</param>
+        /// <param name="fecha_inicio">Fecha inicial inclusiva.</param>
+        /// <param name="fecha_fin">Fecha final exclusiva.</param>
+        /// <returns>Listado de programaciones registradas.</returns>
+        [HttpGet]
+        [Authorize]
+        public JsonResult ListarProgramaciones(int id_calendario, string fecha_inicio, string fecha_fin)
+        {
+            try
+            {
+                if (!ModelState.IsValid || id_calendario <= 0)
+                    throw new ArgumentException(
+                        "El identificador del calendario no es válido.");
+
+                // Validar las fechas del período solicitado.
+                if (!DateTime.TryParseExact(fecha_inicio, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime inicio) || !DateTime.TryParseExact(fecha_fin, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fin))
+                {
+                    throw new ArgumentException(
+                        "Las fechas del período no son válidas.");
+                }
+
+                if (fin <= inicio)
+                    throw new ArgumentException(
+                        "La fecha final debe ser mayor a la fecha inicial.");
+
+                var parametros = new Dictionary<string, string>
+                {
+                    { "id_calendario", id_calendario.ToString() },
+                    { "fecha_inicio", inicio.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
+                    { "fecha_fin", fin.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }
+                };
+
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCCalendarioListarProgramaciones,
+                    parametros
+                );
+
+                if (string.IsNullOrWhiteSpace(resultado))
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió información de las programaciones.");
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(resultado);
+
+                var programaciones = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                if (programaciones == null)
+                    throw new InvalidOperationException(
+                        "El listado de programaciones no es válido.");
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Data = programaciones
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message,
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        /// <summary>
+        /// Obtiene los indicadores del calendario para el período solicitado:
+        /// horario operativo, total de programaciones y playlist predeterminada.
+        /// </summary>
+        /// <param name="id_calendario">Identificador del calendario.</param>
+        /// <param name="fecha_inicio">Fecha inicial inclusiva.</param>
+        /// <param name="fecha_fin">Fecha final exclusiva.</param>
+        /// <returns>Indicadores del calendario en formato JSON.</returns>
+        [HttpGet]
+        [Authorize]
+        public JsonResult ObtenerCifrasKPICalendario(int id_calendario, string fecha_inicio, string fecha_fin)
+        {
+            try
+            {
+                if (!ModelState.IsValid || id_calendario <= 0)
+                    throw new ArgumentException(
+                        "El identificador del calendario no es válido.");
+
+                if (!DateTime.TryParseExact(fecha_inicio, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime inicio) || !DateTime.TryParseExact(fecha_fin, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fin))
+                {
+                    throw new ArgumentException(
+                        "Las fechas del período no son válidas.");
+                }
+
+                if (fin <= inicio)
+                    throw new ArgumentException(
+                        "La fecha final debe ser mayor a la fecha inicial.");
+
+                var parametros = new Dictionary<string, string>
+                {
+                    { "id_calendario", id_calendario.ToString() },
+                    { "fecha_inicio", inicio.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
+                    { "fecha_fin", fin.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }
+                };
+
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCConsultaCifrasKPICalendario,
+                    parametros
+                );
+
+                if (string.IsNullOrWhiteSpace(resultado))
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió los indicadores del calendario.");
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(resultado);
+
+                var resumen = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                if (resumen == null || resumen.Count != 1)
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió indicadores válidos.");
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Data = resumen[0]
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message,
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+
+                }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        /// <summary>
+        /// Crea o actualiza una programación de contenido.
+        /// SQL Server valida la disponibilidad de la playlist,
+        /// el horario operativo, la superposición de horarios y la concurrencia.
+        /// </summary>
+        /// <param name="id_programacion">Identificador o NULL para una nueva programación.</param>
+        /// <param name="id_calendario">Identificador del calendario.</param>
+        /// <param name="id_playlist">Playlist asignada.</param>
+        /// <param name="fecha_inicio">Fecha y hora de inicio.</param>
+        /// <param name="fecha_fin">Fecha y hora de finalización.</param>
+        /// <param name="version_registro">Versión del registro para concurrencia.</param>
+        /// <returns>Identificador y versión de la programación guardada.</returns>
+        [HttpPost]
+        [Authorize]
+        public JsonResult GuardarProgramacion(long? id_programacion, int id_calendario, int id_playlist, string fecha_inicio, string fecha_fin, string version_registro = null)
+        {
+            try
+            {
+                if (!int.TryParse(Convert.ToString(Session["id_usuario"]),
+                    out int idUsuario) || idUsuario <= 0)
+                {
+                    throw new UnauthorizedAccessException(
+                        "La sesión del usuario no es válida.");
+                }
+
+                if (!ModelState.IsValid ||
+                    id_calendario <= 0 ||
+                    id_playlist <= 0 ||
+                    (id_programacion.HasValue && id_programacion.Value <= 0))
+                {
+                    throw new ArgumentException(
+                        "Los identificadores de la programación no son válidos.");
+                }
+
+                // Validar las fechas y horas recibidas.
+                string[] formatosFecha = { "yyyy-MM-ddTHH:mm", "yyyy-MM-ddTHH:mm:ss" };
+
+                if (!DateTime.TryParseExact(fecha_inicio, formatosFecha, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime inicio) || !DateTime.TryParseExact(fecha_fin, formatosFecha, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fin))
+                {
+                    throw new ArgumentException(
+                        "Las fechas y horas de la programación no son válidas.");
+                }
+
+                if (fin <= inicio)
+                    throw new ArgumentException(
+                        "La fecha y hora final deben ser mayores a las iniciales.");
+
+                if (id_programacion.HasValue &&
+                    (string.IsNullOrWhiteSpace(version_registro) ||
+                     version_registro.Length != 18))
+                {
+                    throw new ArgumentException(
+                        "La versión de la programación no es válida.");
+                }
+
+                var parametros = new Dictionary<string, string>
+                {
+                    { "id_programacion", id_programacion?.ToString() },
+                    { "id_calendario", id_calendario.ToString() },
+                    { "id_playlist", id_playlist.ToString() },
+                    { "fecha_inicio", inicio.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture) },
+                    { "fecha_fin", fin.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture) },
+                    { "id_usuario", idUsuario.ToString() },
+                    { "version_registro", version_registro }
+                };
+
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCCalendarioGuardarProgramacion,
+                    parametros
+                );
+
+                if (string.IsNullOrWhiteSpace(resultado))
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió información de la programación guardada.");
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(resultado);
+
+                var registros = JsonConvert.DeserializeObject
+                    <List<Dictionary<string, object>>>(resultado);
+
+                if (registros == null || registros.Count != 1)
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió un resultado válido.");
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Message = id_programacion.HasValue
+                        ? "Programación actualizada correctamente."
+                        : "Programación creada correctamente.",
+                    Data = registros[0]
+                });
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message,
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+                });
+            }
+        }
+
+        /// <summary>
+        /// Elimina una programación vigente o futura del calendario.
+        /// SQL Server protege las programaciones finalizadas y valida
+        /// la versión del registro antes de realizar la eliminación.
+        /// </summary>
+        /// <param name="id_programacion">Programación que se eliminará.</param>
+        /// <param name="id_calendario">Identificador del calendario.</param>
+        /// <param name="version_registro">Versión del registro para concurrencia.</param>
+        /// <returns>Resultado de la eliminación.</returns>
+        [HttpPost]
+        [Authorize]
+        public JsonResult EliminarProgramacion(long id_programacion, int id_calendario, string version_registro)
+        {
+            try
+            {
+                if (!int.TryParse(Convert.ToString(Session["id_usuario"]),
+                    out int idUsuario) || idUsuario <= 0)
+                {
+                    throw new UnauthorizedAccessException(
+                        "La sesión del usuario no es válida.");
+                }
+
+                if (!ModelState.IsValid ||
+                    id_programacion <= 0 ||
+                    id_calendario <= 0)
+                {
+                    throw new ArgumentException(
+                        "La programación o el calendario no son válidos.");
+                }
+
+                if (string.IsNullOrWhiteSpace(version_registro) ||
+                    version_registro.Length != 18)
+                {
+                    throw new ArgumentException(
+                        "La versión de la programación no es válida.");
+                }
+
+                var parametros = new Dictionary<string, string>
+                {
+                    { "id_programacion", id_programacion.ToString() },
+                    { "id_calendario", id_calendario.ToString() },
+                    { "id_usuario", idUsuario.ToString() },
+                    { "version_registro", version_registro }
+                };
+
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCCalendarioEliminarProgramacion,
+                    parametros
+                );
+
+                if (string.IsNullOrWhiteSpace(resultado))
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió el resultado de la eliminación.");
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(resultado);
+
+                var registros = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                if (registros == null || registros.Count != 1)
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió un resultado válido.");
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Message = "Programación eliminada correctamente.",
+                    Data = registros[0]
+                });
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message,
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+                });
+            }
+        }
+
+        /// <summary>
+        /// Valida las fechas destino de una replicación, identifica conflictos
+        /// y obtiene la huella necesaria para confirmar posteriormente la operación.
+        /// No modifica las programaciones existentes.
+        /// </summary>
+        /// <param name="id_calendario">Identificador del calendario.</param>
+        /// <param name="fecha_origen">Fecha de las programaciones que se copiarán.</param>
+        /// <param name="fecha_inicio">Fecha inicial del destino, inclusiva.</param>
+        /// <param name="fecha_fin">Fecha final del destino, inclusiva.</param>
+        /// <param name="dias_semana">Máscara de siete posiciones, de lunes a domingo.</param>
+        /// <returns>Resultado de validación por fecha y huella de replicación.</returns>
+        [HttpPost]
+        [Authorize]
+        public JsonResult ValidarReplicacion(int id_calendario, string fecha_origen, string fecha_inicio, string fecha_fin, string dias_semana)
+        {
+            try
+            {
+                if (!int.TryParse(Convert.ToString(Session["id_usuario"]),
+                    out int idUsuario) || idUsuario <= 0)
+                {
+                    throw new UnauthorizedAccessException(
+                        "La sesión del usuario no es válida.");
+                }
+
+                if (!ModelState.IsValid || id_calendario <= 0)
+                    throw new ArgumentException(
+                        "El identificador del calendario no es válido.");
+
+                // Validar las fechas de origen y destino.
+                if (!DateTime.TryParseExact(fecha_origen, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime origen) || !DateTime.TryParseExact(fecha_inicio, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime inicio) || !DateTime.TryParseExact(fecha_fin, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fin))
+                {
+                    throw new ArgumentException(
+                        "Las fechas de replicación no son válidas.");
+                }
+
+                if (fin < inicio)
+                    throw new ArgumentException(
+                        "La fecha final no puede ser menor a la fecha inicial.");
+
+                // Validar la selección de días de la semana.
+                if (string.IsNullOrWhiteSpace(dias_semana) ||
+                    dias_semana.Length != 7 ||
+                    dias_semana.Trim('0', '1').Length != 0 ||
+                    !dias_semana.Contains("1"))
+                {
+                    throw new ArgumentException(
+                        "Debes seleccionar al menos un día de la semana válido.");
+                }
+
+                var parametros = new Dictionary<string, string>
+                {
+                    { "id_calendario", id_calendario.ToString() },
+                    { "fecha_origen", origen.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
+                    { "fecha_inicio", inicio.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
+                    { "fecha_fin", fin.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
+                    { "dias_semana", dias_semana },
+                    { "id_usuario", idUsuario.ToString() }
+                };
+
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCCalendarioValidarReplicacion,
+                    parametros
+                );
+
+                if (string.IsNullOrWhiteSpace(resultado))
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió la validación de replicación.");
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(resultado);
+
+                var registros = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                if (registros == null || registros.Count == 0)
+                    throw new InvalidOperationException(
+                        "No se obtuvieron fechas destino para replicar.");
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Data = registros
+                });
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message,
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+                });
+            }
+        }
+
+        /// <summary>
+        /// Ejecuta la replicación de programaciones previamente validada,
+        /// conservando o reemplazando las programaciones existentes.
+        /// SQL Server verifica nuevamente la huella y las reglas de negocio
+        /// antes de realizar los cambios mediante una transacción.
+        /// </summary>
+        /// <param name="id_calendario">Identificador del calendario.</param>
+        /// <param name="fecha_origen">Fecha de las programaciones de origen.</param>
+        /// <param name="fecha_inicio">Fecha inicial del destino, inclusiva.</param>
+        /// <param name="fecha_fin">Fecha final del destino, inclusiva.</param>
+        /// <param name="dias_semana">Máscara de días de lunes a domingo.</param>
+        /// <param name="reemplazar_existentes">Indica si se reemplazarán las programaciones existentes.</param>
+        /// <param name="huella_replicacion">Huella obtenida durante la validación previa.</param>
+        /// <returns>Resumen de la replicación ejecutada.</returns>
+        [HttpPost]
+        [Authorize]
+        public JsonResult ReplicarProgramacion(int id_calendario, string fecha_origen, string fecha_inicio, string fecha_fin, string dias_semana, bool? reemplazar_existentes, string huella_replicacion)
+        {
+            try
+            {
+                if (!int.TryParse(Convert.ToString(Session["id_usuario"]),
+                    out int idUsuario) || idUsuario <= 0)
+                {
+                    throw new UnauthorizedAccessException(
+                        "La sesión del usuario no es válida.");
+                }
+
+                if (!ModelState.IsValid || id_calendario <= 0)
+                    throw new ArgumentException(
+                        "Los parámetros de replicación no son válidos.");
+
+                if (!reemplazar_existentes.HasValue)
+                    throw new ArgumentException(
+                        "Debes indicar si deseas conservar o reemplazar las programaciones existentes.");
+
+                // Validar las fechas de origen y destino.
+                if (!DateTime.TryParseExact(fecha_origen, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime origen) || !DateTime.TryParseExact(fecha_inicio, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime inicio) || !DateTime.TryParseExact(fecha_fin, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fin))
+                {
+                    throw new ArgumentException(
+                        "Las fechas de replicación no son válidas.");
+                }
+
+                if (fin < inicio)
+                    throw new ArgumentException(
+                        "La fecha final no puede ser menor a la fecha inicial.");
+
+                if (string.IsNullOrWhiteSpace(dias_semana) || dias_semana.Length != 7 || dias_semana.Trim('0', '1').Length != 0 || !dias_semana.Contains("1"))
+                {
+                    throw new ArgumentException(
+                        "Debes seleccionar al menos un día de la semana válido.");
+                }
+
+                // Validar la huella SHA-256 de la confirmación.
+                if (string.IsNullOrWhiteSpace(huella_replicacion) || huella_replicacion.Length != 64 || !System.Text.RegularExpressions.Regex.IsMatch(huella_replicacion, @"\A[0-9A-Fa-f]{64}\z"))
+                {
+                    throw new ArgumentException(
+                        "La confirmación no es válida. Valida nuevamente.");
+                }
+
+                var parametros = new Dictionary<string, string>
+                {
+                    { "id_calendario", id_calendario.ToString() },
+                    { "fecha_origen", origen.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
+                    { "fecha_inicio", inicio.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
+                    { "fecha_fin", fin.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
+                    { "dias_semana", dias_semana },
+                    { "id_usuario", idUsuario.ToString() },
+                    { "reemplazar_existentes", reemplazar_existentes.Value ? "1" : "0" },
+                    { "huella_replicacion", huella_replicacion }
+                };
+
+                string resultado = AccesoDatos.ExecuteProcedure(
+                    AccesoDatos.GCCalendarioReplicarProgramacion,
+                    parametros
+                );
+
+                if (string.IsNullOrWhiteSpace(resultado))
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió el resultado de la replicación.");
+
+                if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(resultado);
+
+                var registros = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+
+                if (registros == null || registros.Count != 1)
+                    throw new InvalidOperationException(
+                        "SQL Server no devolvió un resumen válido de la replicación.");
+
+                var resumen = registros[0];
+
+                if (!resumen.TryGetValue("total_fechas_replicadas", out object total) || !int.TryParse(Convert.ToString(total), out int fechasReplicadas) || fechasReplicadas < 0)
+                {
+                    throw new InvalidOperationException(
+                        "El resultado de la replicación no es válido.");
+                }
+
+                return Json(new
+                {
+                    Status = "OK",
+                    Message = fechasReplicadas > 0
+                        ? "Replicación realizada correctamente."
+                        : "No se replicaron programaciones. Consulta el resultado de la operación.",
+                    Data = resumen
+                });
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+
+                return Json(new
+                {
+                    Status = "ERROR",
+                    Message = ex.Message,
+                    ExceptionMessage = HttpContext.IsDebuggingEnabled
+                        ? ex.InnerException?.Message
+                        : null
+                });
+            }
+        }
 
 
         #endregion
