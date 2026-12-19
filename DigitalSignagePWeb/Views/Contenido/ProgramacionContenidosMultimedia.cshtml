@@ -2,28 +2,651 @@
     ViewBag.Title = "Programación de contenidos multimedia";
 
 }
-<link rel="stylesheet" href="~/Content/Styles-Mod/Contenido/playlist-multimedia.css">
+<link rel="stylesheet" href="~/Content/Styles-Mod/Contenido/programacionContenidos-multimedia.css">
 
 <main class="main-content main-content-playlists" id="main-content">
     <div class="section__content section__content--p30">
         @* Contenedor principal del panel *@
-        <div class="container-fluid" id="playlist-multimedia">            
+        <div class="container-fluid" id="programacion-contenidos-multimedia"
+             ObtenerConfiguracionCalendario="@Url.Action("ObtenerConfiguracionCalendario", "Contenido")"
+             GuardarConfiguracionCalendario="@Url.Action("GuardarConfiguracionCalendario", "Contenido")"
+             ListarProgramaciones="@Url.Action("ListarProgramaciones", "Contenido")"
+             ObtenerCifrasKPICalendario="@Url.Action("ObtenerCifrasKPICalendario", "Contenido")"
+             GuardarProgramacion="@Url.Action("GuardarProgramacion", "Contenido")"
+             EliminarProgramacion="@Url.Action("EliminarProgramacion", "Contenido")"
+             ValidarReplicacion="@Url.Action("ValidarReplicacion", "Contenido")"
+             ReplicarProgramacion="@Url.Action("ReplicarProgramacion", "Contenido")"
+             ListarPlaylists="@Url.Action("ListarPlaylists", "Contenido")">
             <!-- Encabezado -->
             <div class="page-header">
                 <div>
-                    <h1>Playlists Multimedia</h1>
-                    <p class="subtitle">Creación y administración de playlists multimedia para reproducción.</p>
+                    <h1>Programación de Contenidos Multimedia</h1>
+                    <p class="subtitle">
+                        Administración y programación de contenidos multimedia para reproducción.
+                    </p>
                 </div>
-            </div>           
+                <div class="page-header__actions d-flex flex-wrap gap-2">
+                    <button type="button" class="m-btn m-btn--ghost" id="btnConfiguracionCalendario" data-bs-toggle="modal" data-bs-target="#modalConfiguracionCalendario">
+                        <i class="fa-solid fa-gear me-2"></i>
+                        Configuración general
+                    </button>
+                    <button type="button" class="m-btn m-btn--primary" id="btnReplicarProgramacion" data-bs-toggle="modal" data-bs-target="#modalReplicarProgramacion">
+                        <i class="fa-regular fa-copy me-2"></i>
+                        Replicar programación
+                    </button>
+                </div>
+            </div>
+
+            <!-- Indicadores independientes del calendario -->
+            <div class="row row-tight" id="programacionKpis" aria-live="polite">
+                <div class="col-12 col-md-4 mb-3">
+                    <article class="stat-card size-kpi card-hover pc-kpi">
+                        <div class="stat-card__head">
+                            <p class="stat-card__label" id="kpiHorarioOperativoLabel">Horario operativo</p>
+                            <span class="stat-card__icon stat-card__icon--c1"><i class="fa-solid fa-clock"></i></span>
+                        </div>
+                        <p class="stat-card__value" id="kpiHorarioOperativo">—</p>
+                    </article>
+                </div>
+                <div class="col-12 col-md-4 mb-3">
+                    <article class="stat-card size-kpi card-hover pc-kpi">
+                        <div class="stat-card__head">
+                            <p class="stat-card__label" id="kpiTotalProgramacionesLabel">Programaciones del día</p>
+                            <span class="stat-card__icon stat-card__icon--c3"><i class="fa-solid fa-calendar-days"></i></span>
+                        </div>
+                        <p class="stat-card__value" id="kpiTotalProgramaciones">—</p>
+                    </article>
+                </div>
+                <div class="col-12 col-md-4 mb-3">
+                    <article class="stat-card size-kpi card-hover pc-kpi">
+                        <div class="stat-card__head">
+                            <p class="stat-card__label" id="kpiPlaylistPredeterminadaLabel">Playlist predeterminada</p>
+                            <span class="stat-card__icon stat-card__icon--c4"><i class="fa-solid fa-list-ul"></i></span>
+                        </div>
+                        <p class="stat-card__value" id="kpiPlaylistPredeterminada">—</p>
+                    </article>
+                </div>
+            </div>
+
+            <!-- Explorador y calendario -->
+            <div class="row g-3">
+                <aside class="col-12 col-xl-3" id="panelPlaylistsProgramacion">
+                    <section class="m-card pc-panel">
+                        <h6 class="fw-bold mb-3">Playlists disponibles <span class="text-muted" id="totalPlaylistsProgramacion">—</span></h6>
+                        <div class="pc-search mb-3">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="search" class="form-control" id="txtBuscarPlaylistProgramacion" placeholder="Buscar playlist..." maxlength="200" aria-label="Buscar playlist">
+                        </div>
+                        <div id="playlistsProgramacion" class="pc-playlists">
+                        </div>
+                        <p class="pc-texto-informativo text-muted mt-3 mb-0">Arrastra una playlist al horario deseado o selecciónala para programar.</p>
+                    </section>
+                </aside>
+                <div class="col-12 col-xl-9" id="panelCalendarioProgramacion">
+                    <section class="m-card pc-panel">
+                        <div class="pc-toolbar d-flex flex-wrap align-items-center gap-2 mb-3">
+                            <button type="button" class="pc-icon" id="btnPeriodoAnterior" aria-label="Anterior" disabled><i class="fa-solid fa-chevron-left"></i></button>
+                            <button type="button" class="pc-icon" id="btnPeriodoSiguiente" aria-label="Siguiente" disabled><i class="fa-solid fa-chevron-right"></i></button>
+                            <h6 class="mb-0 fw-bold flex-grow-1" id="tituloPeriodoCalendario">—</h6>
+                            <button type="button" class="pc-btn" id="btnCalendarioHoy" disabled>Hoy</button>
+                            <div class="nav pc-tabs" role="tablist" aria-label="Vista del calendario">
+                                <button class="active" type="button" id="tabCalendarioDia" data-bs-toggle="tab" data-bs-target="#vistaCalendarioDia" role="tab" aria-controls="vistaCalendarioDia" aria-selected="true">Día</button>
+                                <button type="button" id="tabCalendarioMes" data-bs-toggle="tab" data-bs-target="#vistaCalendarioMes" role="tab" aria-controls="vistaCalendarioMes" aria-selected="false">Mes</button>
+                                <button type="button" id="tabCalendarioAnio" data-bs-toggle="tab" data-bs-target="#vistaCalendarioAnio" role="tab" aria-controls="vistaCalendarioAnio" aria-selected="false">Año</button>
+                            </div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-3 small text-muted mb-3 pc-legend">
+                            <span><i class="pc-swatch pc-swatch-event"></i> Programado</span>
+                            <span><i class="pc-swatch pc-swatch-default"></i> Playlist predeterminada</span>
+                            <span><i class="pc-swatch pc-swatch-closed"></i> Fuera de horario</span>
+                        </div>
+                        <div class="tab-content">
+                            <div class="tab-pane fade show active" id="vistaCalendarioDia" role="tabpanel" aria-labelledby="tabCalendarioDia">
+                                <div id="calendarioDiario" class="pc-day-scroll">
+                                    <div class="pc-day-grid">
+                                        <div class="pc-hours">
+                                        </div>
+                                        <div class="pc-day-track" id="bloquesCalendarioDiario">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="tab-pane fade" id="vistaCalendarioMes" role="tabpanel" aria-labelledby="tabCalendarioMes">
+                                <h6 class="fw-bold mb-3">—</h6>
+                                <div id="calendarioMensual" class="pc-month">
+                                </div>
+                            </div>
+                            <div class="tab-pane fade" id="vistaCalendarioAnio" role="tabpanel" aria-labelledby="tabCalendarioAnio">
+                                <h6 class="fw-bold mb-3">—</h6>
+                                <div id="calendarioAnual" class="row g-2">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-3 text-end">
+                            <button type="button" class="m-btn m-btn--primary" id="btnNuevaProgramacion" data-bs-toggle="modal" data-bs-target="#modalProgramacion">
+                                <i class="fa-solid fa-plus"></i>
+                                Nueva programación
+                            </button>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+
+
+
+
+
+
+
+
         </div>
     </div>
 
 </main>
 
+<!-- ======================================================
+     MODAL - CONFIGURACIÓN GENERAL
+     ====================================================== -->
+<div class="modal fade pc-modal" id="modalConfiguracionCalendario" tabindex="-1" aria-labelledby="modalConfiguracionCalendarioTitulo" aria-hidden="true">
 
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <!-- Encabezado -->
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalConfiguracionCalendarioTitulo">
+                    <i class="fa-solid fa-gear text-warning me-2"></i>
+                    Configuración general
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar">
+                </button>
+            </div>
+
+            <!-- Contenido -->
+            <div class="modal-body">
+                <form id="frmConfiguracionCalendario" novalidate>
+                    <!-- Horario de funcionamiento -->
+                    <div class="pc-summary mb-4">
+                        <h6 class="fw-semibold mb-3">
+                            <i class="fa-regular fa-clock text-muted me-2"></i>
+                            Horario de funcionamiento
+                        </h6>
+
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label" for="txtHoraApertura">
+                                    Hora de apertura
+                                </label>
+                                <input type="time" class="form-control" id="txtHoraApertura" required>
+                                <div class="invalid-feedback">
+                                    Ingresa una hora de apertura válida.
+                                </div>
+                            </div>
+
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label" for="txtHoraCierre">
+                                    Hora de cierre
+                                </label>
+                                <input type="time" class="form-control" id="txtHoraCierre" required>
+                                <div class="invalid-feedback">
+                                    Ingresa una hora de cierre válida.
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <!-- Duración del horario operativo -->
+                        <div class="d-flex align-items-center justify-content-between border-top mt-3 pt-3">
+                            <p class="pc-texto-informativo text-muted">
+                                Duración del horario operativo
+                            </p>
+                            <span class="fw-semibold" id="duracionHorarioOperativo">
+                                --
+                            </span>
+                        </div>
+
+                    </div>
+
+                    <!-- Playlist predeterminada -->
+                    <div class="pc-summary">
+
+                        <h6 class="fw-semibold mb-3">
+                            <i class="fa-solid fa-list-ul text-muted me-2"></i>
+                            Playlist predeterminada
+                        </h6>
+                        <label class="form-label" for="ddlPlaylistPredeterminada">
+                            Playlist de reproducción
+                        </label>
+                        <select class="form-select" id="ddlPlaylistPredeterminada" required>
+                            <option value="">Seleccionar playlist</option>
+                        </select>
+                        <div class="invalid-feedback">
+                            Selecciona una playlist.
+                        </div>
+
+                        <!-- Información de la playlist seleccionada -->
+                        <div class="d-none align-items-center gap-2 bg-white border rounded-3 p-3 mt-3" id="infoPlaylistPredeterminada">
+
+                            <span class="rounded-circle flex-shrink-0" id="colorPlaylistPredeterminada" style="width: 12px; height: 12px;">
+                            </span>
+
+                            <div class="flex-grow-1">
+                                <div class="fw-semibold"
+                                     id="nombrePlaylistPredeterminada">
+                                </div>
+                                <small class="text-muted"
+                                       id="totalVideosPlaylistPredeterminada">
+                                </small>
+                            </div>
+                            <i class="fa-solid fa-circle-check text-success"></i>
+                        </div>
+
+                        <div class="d-flex align-items-start gap-2 mt-3">
+                            <i class="fa-solid fa-circle-info text-muted mt-1"></i>
+
+                            <p class="pc-texto-informativo text-muted">
+                                Se reproducirá cuando no exista contenido
+                                programado dentro del horario operativo.
+                            </p>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <!-- Acciones -->
+            <div class="modal-footer">
+                <button type="button" class="m-btn m-btn--ghost" data-bs-dismiss="modal">
+                    Cancelar
+                </button>
+                <button type="button" class="m-btn m-btn--primary" id="btnGuardarConfiguracionCalendario" disabled>
+                    <i class="fa-solid fa-floppy-disk me-2"></i>
+                    Guardar configuración
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ======================================================
+     MODAL - NUEVA / EDITAR PROGRAMACIÓN
+     ====================================================== -->
+<div class="modal fade pc-modal" id="modalProgramacion" tabindex="-1" aria-labelledby="modalProgramacionTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalProgramacionTitulo">
+                    <i class="fa-solid fa-calendar-plus text-warning me-2"></i>
+                    Programar playlist
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <div class="modal-body">
+                <form id="frmProgramacion" novalidate>
+                    <!-- Contenido multimedia -->
+                    <div class="pc-summary mb-3">
+                        <h6 class="fw-semibold mb-3">
+                            <i class="fa-solid fa-list-ul text-muted me-2"></i>
+                            Contenido multimedia
+                        </h6>
+                        <label class="form-label" for="ddlPlaylistProgramacion">
+                            Playlist
+                        </label>
+                        <select class="form-select" id="ddlPlaylistProgramacion" required>
+                            <option value="">Seleccionar playlist</option>
+                        </select>
+                        <div class="invalid-feedback">
+                            Selecciona una playlist.
+                        </div>
+                    </div>
+
+                    <!-- Fecha y horario -->
+                    <div class="pc-summary mb-3">
+                        <h6 class="fw-semibold mb-3">
+                            <i class="fa-solid fa-calendar-days text-muted me-2"></i>
+                            Fecha y horario
+                        </h6>
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label" for="txtFechaProgramacion">
+                                    Fecha
+                                </label>
+                                <input type="date" class="form-control" id="txtFechaProgramacion" required>
+                                <div class="invalid-feedback">
+                                    Selecciona una fecha válida.
+                                </div>
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label" for="txtHoraInicioProgramacion">
+                                    Hora inicial
+                                </label>
+                                <input type="time" class="form-control" id="txtHoraInicioProgramacion" required>
+                                <div class="invalid-feedback">
+                                    Ingresa una hora inicial válida.
+                                </div>
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label" for="txtHoraFinProgramacion">
+                                    Hora final
+                                </label>
+                                <input type="time" class="form-control" id="txtHoraFinProgramacion" required>
+                                <div class="invalid-feedback">
+                                    Ingresa una hora final válida.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Resumen de reproducción -->
+                    <div class="pc-summary pc-resumen-reproduccion" id="resumenReproduccionProgramacion">
+
+                        <h6 class="fw-semibold mb-4">
+                            <i class="fa-regular fa-clock me-2"></i>
+                            Resumen de reproducción
+                        </h6>
+                        <div class="d-flex align-items-center gap-3">
+                            <!-- Hora inicial -->
+                            <div class="text-center flex-shrink-0">
+                                <div class="fs-5 fw-semibold" id="resumenHoraInicioProgramacion">—</div>
+                                <p class="pc-texto-informativo text-muted">
+                                    Inicio
+                                </p>
+                            </div>
+
+                            <!-- Duración y línea de tiempo -->
+                            <div class="flex-grow-1 text-center">
+                                <div class="fw-semibold small mb-2" id="duracionProgramacion">—</div>
+                                <div class="pc-linea-reproduccion"></div>
+                            </div>
+
+                            <!-- Hora final -->
+                            <div class="text-center flex-shrink-0">
+                                <div class="fs-5 fw-semibold" id="resumenHoraFinProgramacion">—</div>
+                                <p class="pc-texto-informativo text-muted">
+                                    Fin
+                                </p>
+                            </div>
+
+                        </div>
+
+                        <hr class="my-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="fa-solid fa-repeat"></i>
+                            <p class="pc-texto-informativo text-muted">
+                                La playlist se repetirá durante el horario asignado.
+                            </p>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <div class="modal-footer">
+
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    Cancelar
+                </button>
+                <button type="button" class="btn btn-warning pc-btn" id="btnGuardarProgramacion" disabled>
+                    <i class="fa-solid fa-check me-2"></i>
+                    Guardar programación
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ======================================================
+     MODAL - REPLICAR PROGRAMACIÓN
+     ====================================================== -->
+<div class="modal fade pc-modal" id="modalReplicarProgramacion" tabindex="-1" aria-labelledby="modalReplicarProgramacionTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <div class="modal-content">
+            <!-- Encabezado -->
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalReplicarProgramacionTitulo">
+                    <i class="fa-solid fa-copy text-warning me-2"></i>
+                    Replicar programación
+                </h5>
+
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar">
+                </button>
+            </div>
+
+            <!-- Contenido -->
+            <div class="modal-body">
+                <form id="frmReplicarProgramacion" novalidate>
+
+                    <!-- Programación de origen -->
+                    <div class="pc-summary mb-3">
+                        <h6 class="fw-semibold mb-3">
+                            <i class="fa-solid fa-calendar-day text-muted me-2"></i>
+                            Programación de origen
+                        </h6>
+                        <label class="form-label" for="txtFechaOrigenReplicacion">
+                            Día de origen
+                        </label>
+                        <input type="date" class="form-control" id="txtFechaOrigenReplicacion" required>
+
+                        <div class="invalid-feedback">
+                            Selecciona una fecha de origen válida.
+                        </div>
+                        <div class="d-flex align-items-center gap-2 mt-3">
+                            <i class="fa-solid fa-list-ul text-muted"></i>
+                            <p class="pc-texto-informativo text-muted" id="infoProgramacionesOrigen">
+                                Selecciona un día para replicar su programación.
+                            </p>
+                        </div>
+
+                    </div>
+
+                    <!-- Período de replicación -->
+                    <div class="pc-summary mb-3">
+
+                        <h6 class="fw-semibold mb-3">
+                            <i class="fa-solid fa-calendar-days text-muted me-2"></i>
+                            Período de replicación
+                        </h6>
+
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label" for="txtFechaInicioReplicacion">
+                                    Desde
+                                </label>
+                                <input type="date" class="form-control" id="txtFechaInicioReplicacion" required>
+                                <div class="invalid-feedback">
+                                    Selecciona una fecha inicial válida.
+                                </div>
+                            </div>
+
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label" for="txtFechaFinReplicacion">
+                                    Hasta
+                                </label>
+                                <input type="date" class="form-control" id="txtFechaFinReplicacion" required>
+                                <div class="invalid-feedback">
+                                    Selecciona una fecha final válida.
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <hr class="my-3">
+
+                        <!-- Días de aplicación -->
+                        <fieldset>
+
+                            <legend class="visually-hidden">
+                                Días de aplicación
+                            </legend>
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                                <span class="form-label mb-0">
+                                    Días de aplicación
+                                </span>
+                                <button type="button" class="btn btn-sm d-inline-flex align-items-center gap-2" id="btnSeleccionarDiasReplicacion">
+                                    <i class="fa-solid fa-check-double"></i>
+                                    <span>Quitar selección</span>
+                                </button>
+                            </div>
+
+                            <div class="d-flex flex-column flex-sm-row flex-wrap gap-2">
+                                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarLunes" value="0" checked>
+
+                                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarLunes">
+                                    <i class="fa-regular fa-circle"></i>
+                                    <span>Lun</span>
+                                </label>
+                                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarMartes" value="1" checked>
+
+                                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarMartes">
+                                    <i class="fa-regular fa-circle"></i>
+                                    <span>Mar</span>
+                                </label>
+                                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarMiercoles" value="2" checked>
+
+                                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarMiercoles">
+                                    <i class="fa-regular fa-circle"></i>
+                                    <span>Mié</span>
+                                </label>
+                                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarJueves" value="3" checked>
+
+                                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarJueves">
+                                    <i class="fa-regular fa-circle"></i>
+                                    <span>Jue</span>
+                                </label>
+                                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarViernes" value="4" checked>
+
+                                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarViernes">
+                                    <i class="fa-regular fa-circle"></i>
+                                    <span>Vie</span>
+                                </label>
+                                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarSabado" value="5" checked>
+
+                                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarSabado">
+                                    <i class="fa-regular fa-circle"></i>
+                                    <span>Sáb</span>
+                                </label>
+                                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarDomingo" value="6" checked>
+
+                                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarDomingo">
+                                    <i class="fa-regular fa-circle"></i>
+                                    <span>Dom</span>
+                                </label>
+
+                            </div>
+
+                            <p class="pc-texto-informativo text-muted mt-3" id="contadorDiasReplicacion">—</p>
+                        </fieldset>
+
+                    </div>
+
+                    <!-- Programaciones existentes -->
+                    <div class="pc-summary">
+                        <fieldset>
+                            <legend class="visually-hidden">
+                                Programaciones existentes
+                            </legend>
+
+                            <h6 class="fw-semibold mb-3">
+                                <i class="fa-solid fa-layer-group text-muted me-2"></i>
+                                Programaciones existentes
+                            </h6>
+                            <!-- Conservar -->
+                            <input type="radio" class="btn-check" name="modoReplicacion" id="rdbConservarProgramacion" value="0" checked>
+
+                            <label class="pc-opcion-replicacion d-flex align-items-center gap-3 rounded-3 p-3 mb-2" for="rdbConservarProgramacion">
+
+                                <span class="pc-opcion-icono">
+                                    <i class="fa-solid fa-shield-halved"></i>
+                                </span>
+
+                                <span class="flex-grow-1">
+                                    <span class="d-block fw-semibold small">
+                                        Conservar programación existente
+                                    </span>
+                                    <small class="d-block mt-1">
+                                        Omite los días que ya cuentan con programación.
+                                    </small>
+                                </span>
+
+                                <i class="fa-regular fa-circle pc-opcion-indicador"></i>
+
+                            </label>
+
+                            <!-- Reemplazar -->
+                            <input type="radio" class="btn-check" name="modoReplicacion" id="rdbReemplazarProgramacion" value="1">
+                            <label class="pc-opcion-replicacion d-flex align-items-center gap-3 rounded-3 p-3" for="rdbReemplazarProgramacion">
+                                <span class="pc-opcion-icono">
+                                    <i class="fa-solid fa-arrows-rotate"></i>
+                                </span>
+                                <span class="flex-grow-1">
+                                    <span class="d-block fw-semibold small">
+                                        Reemplazar programación existente
+                                    </span>
+                                    <small class="d-block mt-1">
+                                        Sustituye la programación de los días permitidos.
+                                    </small>
+                                </span>
+                                <i class="fa-regular fa-circle pc-opcion-indicador"></i>
+
+                            </label>
+
+                            <!-- Advertencia -->
+                            <div class="d-flex align-items-start gap-2 mt-3" id="avisoReemplazarProgramacion">
+                                <i class="fa-solid fa-triangle-exclamation text-warning mt-1"></i>
+                                <p class="pc-texto-informativo text-muted">
+                                    Antes de reemplazar, deberás revisar y confirmar las fechas afectadas.
+                                </p>
+
+                            </div>
+
+                        </fieldset>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Acciones -->
+            <div class="modal-footer">
+                <button type="button" class="m-btn m-btn--ghost" data-bs-dismiss="modal">
+                    Cancelar
+                </button>
+                <button type="button" class="m-btn m-btn--primary" id="btnValidarReplicacion" disabled>
+                    <i class="fa-solid fa-check me-2"></i>
+                    Continuar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ======================================================
+     MODAL - CONFIRMAR REPLICACIÓN
+     ====================================================== -->
+<div class="modal fade pc-modal" id="modalConfirmarReplicacion" tabindex="-1" aria-labelledby="modalConfirmarReplicacionTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalConfirmarReplicacionTitulo"><i class="fa-solid fa-triangle-exclamation text-warning me-2"></i>Confirmar replicación</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Revisa las fechas y los conflictos antes de confirmar.</p>
+                <div class="row g-2 mb-3">
+                    <div class="col-4"><div class="pc-summary"><small>Seleccionadas</small><strong class="d-block" id="replicacionSeleccionadas">—</strong></div></div>
+                    <div class="col-4"><div class="pc-summary"><small>A replicar</small><strong class="d-block" id="replicacionAReplicar">—</strong></div></div>
+                    <div class="col-4"><div class="pc-summary"><small>Omitidas / bloqueadas</small><strong class="d-block" id="replicacionOmitidas">—</strong></div></div>
+                </div>
+                <div id="detalleConfirmacionReplicacion" class="pc-conflicts"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-warning pc-btn" id="btnConfirmarReplicacion" disabled>Confirmar replicación</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 @section scripts {
-   
+    <script src="~/Scripts/Contenido/ProgramacionContenidos/CalendarioProgramacion.js"></script>
+    <script src="~/Scripts/Contenido/ProgramacionContenidos/ProgramacionContenidosMultimedia.js"></script>
 }
+
 
 

@@ -1,0 +1,853 @@
+﻿/* Programación de contenidos: estilos locales del módulo. */
+#programacion-contenidos-multimedia {
+    --pc-border: #e2e8f0;
+    --pc-muted: #64748b;
+    --pc-yellow: #ffc107;
+    --pc-hour: 44px;
+}
+
+    #programacion-contenidos-multimedia .pc-panel {
+        padding: 16px;
+        min-width: 0;
+    }
+
+    #programacion-contenidos-multimedia .pc-kpi .stat-card__value {
+        font-size: clamp(1rem, 1.5vw, 1.5rem);
+        overflow-wrap: anywhere;
+    }
+
+    #programacion-contenidos-multimedia .pc-btn,
+    #programacion-contenidos-multimedia .pc-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        border: 1px solid var(--pc-border);
+        border-radius: 7px;
+        padding: 7px 11px;
+        font-size: .82rem;
+        background: #fff;
+        color: #334155;
+        transition: background .15s, border-color .15s, color .15s;
+    }
+
+        #programacion-contenidos-multimedia .pc-btn.m-btn--primary {
+            background: var(--pc-yellow);
+            border-color: var(--pc-yellow);
+            color: #222;
+        }
+
+    #programacion-contenidos-multimedia .pc-icon {
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        flex-shrink: 0;
+    }
+
+        /* Hover de botones secundarios */
+        #programacion-contenidos-multimedia .pc-btn:not(.m-btn--primary):hover:not(:disabled),
+        #programacion-contenidos-multimedia .pc-icon:hover:not(:disabled) {
+            background: #fff5d9;
+            border-color: #ffcc66;
+            color: #a66a00;
+        }
+
+    /* Botón principal */
+    #programacion-contenidos-multimedia .pc-btn.m-btn--primary {
+        background: #ffc107;
+        border-color: #ffc107;
+        color: #212529;
+    }
+
+        /* Hover del botón principal */
+        #programacion-contenidos-multimedia .pc-btn.m-btn--primary:hover:not(:disabled) {
+            background: #e0a800;
+            border-color: #e0a800;
+            color: #212529;
+        }
+
+    #programacion-contenidos-multimedia .pc-danger:hover:not(:disabled) {
+        background: #fee2e2;
+        border-color: #ef4444;
+        color: #b91c1c;
+    }
+
+    #programacion-contenidos-multimedia button:disabled {
+        opacity: .5;
+        cursor: not-allowed;
+    }
+
+    #programacion-contenidos-multimedia .pc-search {
+        position: relative;
+    }
+
+        #programacion-contenidos-multimedia .pc-search i {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--pc-muted);
+        }
+
+        #programacion-contenidos-multimedia .pc-search input {
+            padding-left: 34px;
+        }
+
+    #programacion-contenidos-multimedia .pc-playlists {
+        display: grid;
+        gap: 9px;
+        max-height: 480px;
+        overflow-y: auto;
+    }
+
+    #programacion-contenidos-multimedia .pc-playlist {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        text-align: left;
+        padding: 10px;
+        border: 1px solid var(--pc-border);
+        border-left: 4px solid var(--pc-color, #94a3b8);
+        border-radius: 8px;
+        background: #fff;
+        color: #334155;
+    }
+
+        #programacion-contenidos-multimedia .pc-playlist > i {
+            display: grid;
+            place-items: center;
+            width: 34px;
+            height: 34px;
+            border-radius: 7px;
+            background: var(--pc-color, #94a3b8);
+            color: #fff;
+            flex-shrink: 0;
+        }
+
+        #programacion-contenidos-multimedia .pc-playlist small,
+        #programacion-contenidos-multimedia .pc-block small {
+            display: block;
+            font-size: .75rem;
+        }
+
+    #programacion-contenidos-multimedia .pc-tabs {
+        display: inline-flex;
+        border: 1px solid var(--pc-border);
+        border-radius: 7px;
+        padding: 2px;
+        background: #f8fafc;
+    }
+
+        #programacion-contenidos-multimedia .pc-tabs button {
+            border: 0;
+            background: transparent;
+            border-radius: 5px;
+            padding: 6px 12px;
+            font-size: .8rem;
+            color: #334155;
+        }
+
+            #programacion-contenidos-multimedia .pc-tabs button.active {
+                background: var(--pc-yellow);
+                color: #222;
+                font-weight: 600;
+            }
+
+    #programacion-contenidos-multimedia .pc-swatch {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        margin-right: 4px;
+        vertical-align: -1px;
+    }
+
+    #programacion-contenidos-multimedia .pc-swatch-event {
+        background: #f97316;
+    }
+
+    #programacion-contenidos-multimedia .pc-swatch-default {
+        background: #fff6d6;
+        border: 1px dashed #d4a017;
+    }
+
+    #programacion-contenidos-multimedia .pc-swatch-closed {
+        background: #e2e8f0;
+    }
+
+    #programacion-contenidos-multimedia .pc-day-scroll {
+        overflow: auto;
+        max-height: 650px;
+    }
+
+    #programacion-contenidos-multimedia .pc-day-grid {
+        display: grid;
+        grid-template-columns: 55px minmax(230px, 1fr);
+        padding-bottom: 12px;
+    }
+
+    #programacion-contenidos-multimedia .pc-hours > div {
+        height: var(--pc-hour);
+        font-size: .75rem;
+        color: var(--pc-muted);
+    }
+
+    #programacion-contenidos-multimedia .pc-day-track {
+        position: relative;
+        height: calc(14 * var(--pc-hour));
+        border: 1px solid var(--pc-border);
+        background: repeating-linear-gradient(to bottom, #fff 0, #fff calc(var(--pc-hour) - 1px), #e2e8f0 calc(var(--pc-hour) - 1px), #e2e8f0 var(--pc-hour));
+    }
+
+    #programacion-contenidos-multimedia .pc-block {
+        position: absolute;
+        top: calc(var(--pc-start) * var(--pc-hour) + 2px);
+        height: calc(var(--pc-length) * var(--pc-hour) - 4px);
+        left: 5px;
+        right: 5px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 9px 12px;
+        border-radius: 6px;
+        overflow: hidden;
+        font-size: .85rem;
+        color: #334155;
+    }
+
+/* ==========================================================
+   EFECTO DE ENFOQUE - INDICADORES KPI
+   ========================================================== */
+
+body.app #programacion-contenidos-multimedia .card-hover {
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+    body.app #programacion-contenidos-multimedia .card-hover:hover {
+        transform: translateY(-5px) scale(1.01);
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+        cursor: pointer;
+    }
+
+
+#programacion-contenidos-multimedia .pc-event {
+    background: color-mix(in srgb, var(--pc-color, #94a3b8) 15%, transparent);
+    border-left: 4px solid var(--pc-color, #94a3b8);
+}
+
+#programacion-contenidos-multimedia .pc-default {
+    background: rgba(234, 179, 8, 0.10);
+    border: 1px dashed #d4a017;
+}
+
+#programacion-contenidos-multimedia .pc-closed {
+    background: #e9edf2;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 22px;
+}
+
+#programacion-contenidos-multimedia .pc-month {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 3px;
+}
+
+#programacion-contenidos-multimedia .pc-weekday {
+    text-align: center;
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--pc-muted);
+    padding: 5px 0;
+}
+
+#programacion-contenidos-multimedia .pc-date {
+    min-height: 74px;
+    border: 1px solid var(--pc-border);
+    border-radius: 5px;
+    padding: 5px;
+    font-size: .8rem;
+    overflow: hidden;
+}
+
+#programacion-contenidos-multimedia .pc-empty {
+    background: #f8fafc;
+}
+
+#programacion-contenidos-multimedia .pc-today {
+    border-color: #eab308;
+    background: #fff9e5;
+}
+
+#programacion-contenidos-multimedia .pc-date small {
+    display: block;
+    margin-top: 5px;
+    font-size: .66rem;
+    overflow-wrap: anywhere;
+}
+
+#programacion-contenidos-multimedia .pc-month-event {
+    color: #9a3412;
+    background: #ffedd5;
+    border-radius: 3px;
+    padding: 2px;
+}
+
+#programacion-contenidos-multimedia .pc-month-default {
+    color: #8a6a12;
+}
+
+#programacion-contenidos-multimedia .pc-mini-month {
+    border: 1px solid var(--pc-border);
+    border-radius: 8px;
+    padding: 9px;
+    height: 100%;
+}
+
+    #programacion-contenidos-multimedia .pc-mini-month h6 {
+        text-align: center;
+        font-size: .82rem;
+        font-weight: 600;
+    }
+
+#programacion-contenidos-multimedia .pc-mini {
+    gap: 1px;
+}
+
+    #programacion-contenidos-multimedia .pc-mini .pc-date {
+        min-height: 24px;
+        border: 0;
+        text-align: center;
+        padding: 1px;
+        font-size: .65rem;
+    }
+
+    #programacion-contenidos-multimedia .pc-mini .pc-today {
+        outline: 1px solid #eab308;
+    }
+
+#programacion-contenidos-multimedia .pc-dot {
+    display: block;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #eab308;
+    margin: 2px auto;
+}
+
+#programacion-contenidos-multimedia .pc-dot-event {
+    background: #f97316;
+}
+
+.pc-modal .form-label {
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.pc-modal .pc-summary {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    .pc-modal .pc-summary small {
+        color: #64748b;
+    }
+
+.pc-modal .pc-conflicts {
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+#programacion-contenidos-multimedia .pc-btn:hover:not(:disabled) i,
+#programacion-contenidos-multimedia .pc-icon:hover:not(:disabled) i {
+    animation: pc-icon-wiggle 0.12s linear 3;
+}
+
+.pc-texto-informativo {
+    font-size: 12px;
+}
+
+/* ======================================================
+   MODAL - NUEVA / EDITAR PROGRAMACIÓN
+   ====================================================== */
+
+/* Resumen de reproducción */
+#modalProgramacion .pc-resumen-reproduccion {
+    --pc-color-reproduccion: #f97316;
+    background-color: color-mix( in srgb, var(--pc-color-reproduccion) 7%, white );
+    border-color: color-mix( in srgb, var(--pc-color-reproduccion) 30%, white );
+}
+
+    /* Iconos y duración */
+    #modalProgramacion .pc-resumen-reproduccion i,
+    #modalProgramacion #duracionProgramacion {
+        color: color-mix( in srgb, var(--pc-color-reproduccion) 65%, #334155 );
+    }
+
+/* Línea de tiempo */
+#modalProgramacion .pc-linea-reproduccion {
+    position: relative;
+    height: 2px;
+    margin: 0 5px;
+    border-top: 2px dashed var(--pc-color-reproduccion);
+}
+
+    /* Extremos de la línea */
+    #modalProgramacion .pc-linea-reproduccion::before,
+    #modalProgramacion .pc-linea-reproduccion::after {
+        content: "";
+        position: absolute;
+        top: -5px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: var(--pc-color-reproduccion);
+    }
+
+    #modalProgramacion .pc-linea-reproduccion::before {
+        left: 0;
+    }
+
+    #modalProgramacion .pc-linea-reproduccion::after {
+        right: 0;
+    }
+
+/* ==========================================================
+   MODAL - REPLICAR PROGRAMACIÓN
+   ========================================================== */
+
+/* Selección de días */
+#modalReplicarProgramacion .pc-dia-replicacion {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    min-width: 42px;
+    height: 61px !important;
+    padding: 10px 5px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    color: #64748b;
+    font-size: .75rem;
+    transition: background-color .2s ease, border-color .2s ease, color .2s ease;
+}
+
+/* Día seleccionado */
+#modalReplicarProgramacion .btn-check:checked + .pc-dia-replicacion {
+    background: #fff4ce;
+    border-color: #eab308;
+    color: #805500;
+}
+
+    #modalReplicarProgramacion .btn-check:checked + .pc-dia-replicacion i::before {
+        content: "\f058";
+    }
+
+/* Hover de los días */
+#modalReplicarProgramacion .pc-dia-replicacion:hover {
+    background: #fff5d9;
+    border-color: #ffcc66;
+    color: #a66a00;
+}
+
+    #modalReplicarProgramacion .pc-dia-replicacion:hover i {
+        animation: pc-dia-wiggle 0.12s ease-in-out 3;
+    }
+
+@keyframes pc-dia-wiggle {
+    0%, 100% {
+        transform: translateX(0);
+    }
+
+    25% {
+        transform: translateX(-3px);
+    }
+
+    75% {
+        transform: translateX(3px);
+    }
+}
+
+
+/* Tarjetas de opciones de replicación */
+#modalReplicarProgramacion .pc-opcion-replicacion {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    color: #334155;
+    cursor: pointer;
+    transition: background-color .2s ease, border-color .2s ease, color .2s ease;
+}
+
+/* Icono de la opción */
+#modalReplicarProgramacion .pc-opcion-icono {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 7px;
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+#modalReplicarProgramacion .pc-opcion-indicador {
+    color: #94a3b8;
+}
+
+/* Hover de las opciones */
+#modalReplicarProgramacion .pc-opcion-replicacion:hover {
+    background: #fffaf0;
+    border-color: #ffcc66;
+}
+
+/* Opción seleccionada */
+#modalReplicarProgramacion .btn-check:checked + .pc-opcion-replicacion {
+    background: #fffbeb;
+    border-color: #eab308;
+}
+
+    #modalReplicarProgramacion .btn-check:checked + .pc-opcion-replicacion .pc-opcion-icono {
+        background: #fef0c3;
+        color: #a16207;
+    }
+
+    #modalReplicarProgramacion .btn-check:checked + .pc-opcion-replicacion .pc-opcion-indicador {
+        color: #eab308;
+    }
+
+        #modalReplicarProgramacion .btn-check:checked + .pc-opcion-replicacion .pc-opcion-indicador::before {
+            content: "\f192";
+        }
+
+
+/* Advertencia visible únicamente al seleccionar reemplazar */
+#modalReplicarProgramacion #avisoReemplazarProgramacion {
+    display: none !important;
+}
+
+#modalReplicarProgramacion #rdbReemplazarProgramacion:checked ~ #avisoReemplazarProgramacion {
+    display: flex !important;
+}
+
+
+/* Accesibilidad mediante teclado */
+#modalReplicarProgramacion .btn-check:focus-visible + label {
+    outline: 2px solid #eab308;
+    outline-offset: 2px;
+}
+
+#modalReplicarProgramacion #btnSeleccionarDiasReplicacion {
+    background-color: #e9edf2;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 12px;
+    box-shadow: none;
+    transition: background-color .2s ease, color .2s ease;
+}
+
+    #modalReplicarProgramacion #btnSeleccionarDiasReplicacion:hover {
+        background-color: #fff0bd;
+        color: #946200;
+        box-shadow: none;
+    }
+
+        #modalReplicarProgramacion #btnSeleccionarDiasReplicacion:hover i {
+            animation: pc-icon-wiggle 0.12s linear 3;
+        }
+
+/* Animación del icono de conservar */
+#modalReplicarProgramacion .pc-opcion-replicacion:hover .fa-shield-halved {
+    animation: pc-shield-shake 0.8s ease-in-out;
+}
+
+/* Animación del icono de reemplazar */
+#modalReplicarProgramacion .pc-opcion-replicacion:hover .fa-arrows-rotate {
+    animation: pc-replace-spin 0.7s ease-in-out;
+}
+
+
+
+/* ==========================================================
+   13. ACCESIBILIDAD DE MOVIMIENTO
+   ========================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+    @media (prefers-reduced-motion: reduce) {
+        #modalReplicarProgramacion .pc-dia-replicacion,
+        #modalReplicarProgramacion .pc-opcion-replicacion {
+            transition: none;
+        }
+
+            #modalReplicarProgramacion .pc-dia-replicacion:hover i {
+                animation: none;
+            }
+    }
+}
+
+
+/* ==========================================================
+   13. ACCESIBILIDAD
+   ========================================================== */
+
+@keyframes pc-icon-wiggle {
+    0%, 100% {
+        transform: rotate(0);
+    }
+
+    25% {
+        transform: rotate(-12deg);
+    }
+
+    75% {
+        transform: rotate(12deg);
+    }
+}
+
+
+
+/* Sacudida suave del escudo */
+@keyframes pc-shield-shake {
+    0%, 100% {
+        transform: rotate(0deg);
+    }
+
+    20%, 60% {
+        transform: rotate(-15deg);
+    }
+
+    40%, 80% {
+        transform: rotate(15deg);
+    }
+}
+
+/* Rotación completa de las flechas */
+@keyframes pc-replace-spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+
+
+/* ==========================================================
+   13. DISEÑO RESPONSIVE
+   ========================================================== */
+
+@media (max-width: 575.98px) {
+    #programacion-contenidos-multimedia .pc-panel {
+        padding: 10px;
+    }
+
+    #programacion-contenidos-multimedia .pc-date {
+        min-height: 54px;
+        padding: 3px;
+    }
+
+        #programacion-contenidos-multimedia .pc-date small {
+            font-size: .58rem;
+        }
+
+    #programacion-contenidos-multimedia .pc-mini .pc-date {
+        min-height: 22px;
+    }
+
+    #modalReplicarProgramacion .pc-dia-replicacion {
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 10px;
+        padding: 10px 12px;
+        width: 100%;
+    }
+
+    /* Vista anual */
+    #calendarioAnual .pc-mini-month {
+        padding: 12px;
+    }
+
+        #calendarioAnual .pc-mini-month h6 {
+            font-size: .9rem;
+            margin-bottom: 12px;
+        }
+
+    #calendarioAnual .pc-mini .pc-date {
+        min-height: 34px;
+        padding: 4px 2px;
+        font-size: .8rem;
+    }
+
+    #calendarioAnual .pc-mini .pc-weekday {
+        font-size: .75rem;
+    }
+
+    #calendarioAnual .pc-dot {
+        width: 6px;
+        height: 6px;
+    }
+
+    #calendarioAnual {
+        height: 500px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        align-content: flex-start;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #programacion-contenidos-multimedia .pc-btn,
+    #programacion-contenidos-multimedia .pc-icon {
+        transition: none;
+    }
+
+        #programacion-contenidos-multimedia .pc-btn:hover i,
+        #programacion-contenidos-multimedia .pc-icon:hover i {
+            animation: none;
+        }
+
+    #modalReplicarProgramacion .pc-opcion-replicacion:hover i {
+        animation: none;
+    }
+
+    body.app #programacion-contenidos-multimedia .card-hover {
+        transition: none;
+    }
+
+        body.app #programacion-contenidos-multimedia .card-hover:hover {
+            transform: none;
+        }
+}
+
+
+/* ==========================================================
+   VISTA MENSUAL - RESPONSIVE SEGÚN EL ANCHO DEL CALENDARIO
+   ========================================================== */
+#programacion-contenidos-multimedia #vistaCalendarioMes {
+    container: calendario-mensual / inline-size;
+}
+
+#programacion-contenidos-multimedia #calendarioMensual .pc-date small {
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+#programacion-contenidos-multimedia #calendarioMensual .pc-month-default .pc-dot {
+    display: none;
+}
+
+#calendarioMensual .pc-month-short {
+    display: none;
+}
+
+@container calendario-mensual (max-width: 950px) {
+    #programacion-contenidos-multimedia #calendarioMensual .pc-date {
+        min-height: 60px;
+        padding: 5px 3px;
+        text-align: center;
+    }
+
+    #calendarioMensual .pc-month-label {
+        display: none;
+    }
+
+    #calendarioMensual .pc-month-short {
+        display: inline;
+    }
+
+    #programacion-contenidos-multimedia #calendarioMensual .pc-month-event {
+        width: fit-content;
+        min-width: 24px;
+        margin: 5px auto 0;
+        padding: 3px 6px;
+        border-radius: 4px;
+        font-size: .75rem;
+        font-weight: 600;
+    }
+
+    #calendarioMensual .pc-month-event,
+    #calendarioMensual .pc-month-default {
+        white-space: nowrap;
+    }
+}
+
+@container calendario-mensual (max-width: 480px) {
+    #calendarioMensual .pc-month-short {
+        display: none;
+    }
+
+    #programacion-contenidos-multimedia #calendarioMensual .pc-date {
+        min-height: 48px;
+        padding: 4px 2px;
+        font-size: .8rem;
+    }
+
+    #programacion-contenidos-multimedia #calendarioMensual .pc-weekday {
+        font-size: .65rem;
+    }
+
+    #programacion-contenidos-multimedia #calendarioMensual .pc-month-event {
+        min-width: 18px;
+        padding: 2px 4px;
+        font-size: .7rem;
+    }
+
+    #programacion-contenidos-multimedia #calendarioMensual .pc-month-default .pc-dot {
+        display: block;
+        width: 7px;
+        height: 7px;
+        margin: 7px auto 0;
+    }
+}
+
+/* ======================================================
+   INDICADOR DE HORA ACTUAL
+   ====================================================== */
+
+.pc-current-time {
+    position: absolute;
+    top: var(--pc-current-position);
+    left: 0;
+    right: 0;
+    height: 2px;
+    background-color: #ef4444;
+    z-index: 10;
+    pointer-events: none;
+}
+
+    .pc-current-time::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 0;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background-color: #ef4444;
+        transform: translate(-50%, -50%);
+    }
+
+.pc-current-time-label {
+    position: absolute;
+    top: 50%;
+    left: 8px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background-color: #ef4444;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+    transform: translateY(-50%);
+    white-space: nowrap;
+}
