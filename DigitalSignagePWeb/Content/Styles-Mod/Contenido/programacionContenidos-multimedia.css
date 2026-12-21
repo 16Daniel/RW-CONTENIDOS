@@ -66,7 +66,7 @@
             color: #212529;
         }
 
-    #programacion-contenidos-multimedia .pc-danger:hover:not(:disabled) {
+    #programacion-contenidos-multimedia .pc-icon.pc-danger:hover:not(:disabled) {
         background: #fee2e2;
         border-color: #ef4444;
         color: #b91c1c;
@@ -202,8 +202,10 @@
 
     #programacion-contenidos-multimedia .pc-block {
         position: absolute;
-        top: calc(var(--pc-start) * var(--pc-hour) + 2px);
-        height: calc(var(--pc-length) * var(--pc-hour) - 4px);
+        top: calc(var(--pc-start) * var(--pc-hour) + min(2px, var(--pc-length) * var(--pc-hour) / 8));
+        height: calc(var(--pc-length) * var(--pc-hour) - min(4px, var(--pc-length) * var(--pc-hour) / 4));
+        box-sizing: border-box;
+        min-height: 0;
         left: 5px;
         right: 5px;
         display: flex;
@@ -240,6 +242,8 @@ body.app #programacion-contenidos-multimedia .card-hover {
 #programacion-contenidos-multimedia .pc-default {
     background: rgba(234, 179, 8, 0.10);
     border: 1px dashed #d4a017;
+    padding: 2px 12px;
+    line-height: 1.2;
 }
 
 #programacion-contenidos-multimedia .pc-closed {
@@ -850,4 +854,164 @@ body.app #programacion-contenidos-multimedia .card-hover {
     font-weight: 600;
     transform: translateY(-50%);
     white-space: nowrap;
+}
+
+
+/* ======================================================
+   CALENDARIO - DRAG & DROP DE PLAYLISTS
+   ====================================================== */
+
+#programacion-contenidos-multimedia .pc-playlist[draggable="true"] {
+    cursor: grab;
+}
+
+#programacion-contenidos-multimedia .pc-playlist-arrastrando {
+    opacity: .5;
+    cursor: grabbing;
+}
+
+/* Indicador de destino disponible */
+#programacion-contenidos-multimedia .pc-drop-indicator {
+    position: absolute;
+    top: calc(var(--pc-drop-start) * var(--pc-hour));
+    left: 5px;
+    right: 5px;
+    height: calc(var(--pc-hour) / 4);
+    background: rgba(22, 163, 74, .18);
+    border: 1px dashed #16a34a;
+    border-radius: 4px;
+    z-index: 20;
+    pointer-events: none;
+}
+
+/* Etiqueta del horario seleccionado */
+#programacion-contenidos-multimedia .pc-drop-label {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    padding: 4px 8px;
+    border-radius: 5px;
+    background: #15803d;
+    color: #fff;
+    font-size: .75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Indicador de destino no disponible */
+#programacion-contenidos-multimedia .pc-drop-invalid {
+    background: rgba(220, 38, 38, .15);
+    border-color: #dc2626;
+}
+
+    #programacion-contenidos-multimedia .pc-drop-invalid .pc-drop-label {
+        background: #b91c1c;
+    }
+
+/* ======================================================
+   CALENDARIO - PROGRAMACIONES DE CORTA DURACIÓN
+   ====================================================== */
+
+#programacion-contenidos-multimedia .pc-block.pc-compact {
+    padding: 0 8px;
+    align-items: center;
+    cursor: pointer;
+    font-size: .75rem;
+    line-height: 1.2;
+}
+
+#programacion-contenidos-multimedia .pc-compact > div:first-child {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+#programacion-contenidos-multimedia .pc-compact strong,
+#programacion-contenidos-multimedia .pc-compact small {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#programacion-contenidos-multimedia .pc-compact strong {
+    flex-shrink: 0;
+    max-width: 65%;
+}
+
+#programacion-contenidos-multimedia .pc-compact small {
+    font-size: .70rem;
+}
+
+#programacion-contenidos-multimedia .pc-block.pc-compact-minimo {
+    padding: 0;
+    border-top-width: 0;
+    border-bottom-width: 0;
+    border-radius: 2px;
+}
+
+#programacion-contenidos-multimedia .pc-compact-minimo > div {
+    display: none;
+}
+
+#programacion-contenidos-multimedia .pc-compact:hover,
+#programacion-contenidos-multimedia .pc-compact:focus-visible {
+    filter: brightness(.94);
+    outline: 1px solid currentColor;
+    outline-offset: -1px;
+}
+
+/* Movimiento y redimensionamiento de programaciones existentes. */
+#programacion-contenidos-multimedia .pc-ajustable {
+    cursor: grab;
+    user-select: none;
+}
+
+#programacion-contenidos-multimedia .pc-ajuste-borde {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 5px;
+    cursor: ns-resize;
+    z-index: 2;
+}
+
+#programacion-contenidos-multimedia .pc-ajuste-inicio {
+    top: 0;
+}
+
+#programacion-contenidos-multimedia .pc-ajuste-fin {
+    bottom: 0;
+}
+
+#programacion-contenidos-multimedia .pc-ajuste-borde:hover {
+    background: var(--pc-color);
+}
+
+#programacion-contenidos-multimedia .pc-ajustando {
+    opacity: .4;
+}
+
+#programacion-contenidos-multimedia .pc-ajuste-preview {
+    position: absolute;
+    left: 5px;
+    right: 5px;
+    z-index: 21;
+    pointer-events: none;
+    background: rgba(22,163,74,.18);
+    border: 1px dashed #16a34a;
+    border-radius: 4px;
+    color: #166534;
+    font-size: .75rem;
+    padding: 0 6px;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+#programacion-contenidos-multimedia .pc-ajuste-invalido {
+    background: rgba(220,38,38,.15);
+    border-color: #dc2626;
+    color: #991b1b;
 }

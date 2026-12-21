@@ -9,6 +9,14 @@
         this.frameDesplazamiento = null;
 
         this.navegando = false;
+
+        this.arrastrePlaylist = null;
+
+        this.frameAutoScroll = null;
+        this.posicionCursorArrastre = null;
+
+        this.popoverProgramacion = null;
+        this.ajusteProgramacion = null;
     }
 
     async init() {
@@ -19,6 +27,8 @@
         this.inicializarEventosVistas();
         this.inicializarEventosCalendarioMensual();
         this.inicializarEventosCalendarioAnual();
+        this.inicializarEventosArrastre();
+        this.inicializarEventosAjuste();
         this.actualizarControlesNavegacion();
     }
 
@@ -92,6 +102,7 @@
     */
     renderizarCalendarioDiario() {
 
+        this.ocultarPopoverProgramacion();
         const horas = $("#calendarioDiario .pc-hours");
         const contenedor = $("#bloquesCalendarioDiario");
         const configuracion = this.principal.configuracion;
@@ -169,26 +180,26 @@
 
         const programaciones = this.principal.programaciones.map(programacion => {
 
-                const inicio = this.convertirFecha(programacion.fecha_inicio);
+            const inicio = this.convertirFecha(programacion.fecha_inicio);
 
-                const fin = this.convertirFecha(programacion.fecha_fin);
+            const fin = this.convertirFecha(programacion.fecha_fin);
 
-                return {
-                    ...programacion,
-                    inicio: inicio <= inicioDia
-                        ? 0
-                        : inicio.getHours() * 60
-                        + inicio.getMinutes(),
+            return {
+                ...programacion,
+                inicio: inicio <= inicioDia
+                    ? 0
+                    : inicio.getHours() * 60
+                    + inicio.getMinutes(),
 
-                    fin: fin >= finDia
-                        ? 1440
-                        : fin.getHours() * 60
-                        + fin.getMinutes(),
+                fin: fin >= finDia
+                    ? 1440
+                    : fin.getHours() * 60
+                    + fin.getMinutes(),
 
-                    perteneceAlDia:
-                        inicio < finDia && fin > inicioDia
-                };
-            })
+                perteneceAlDia:
+                    inicio < finDia && fin > inicioDia
+            };
+        })
             .filter(programacion =>
                 programacion.perteneceAlDia
             )
@@ -266,15 +277,20 @@
     }
 
     /**
-    * Construye un bloque utilizando las clases CSS
-    * existentes del calendario.
-    */
+     * Construye un bloque utilizando las clases CSS
+     * existentes del calendario.
+     *
+     * @param {Object} bloque Información del intervalo.
+     * @returns {jQuery} Bloque del calendario.
+     */
     crearBloqueDiario(bloque) {
 
-        const elemento = $("<div>", { class: "pc-block"});
+        const elemento = $("<div>", { class: "pc-block" });
+
+        const duracionMinutos = bloque.fin - bloque.inicio;
 
         elemento[0].style.setProperty("--pc-start", bloque.inicio / 60);
-        elemento[0].style.setProperty("--pc-length", (bloque.fin - bloque.inicio) / 60);
+        elemento[0].style.setProperty("--pc-length", duracionMinutos / 60);
 
         const horario = `${this.minutosAHora(bloque.inicio)} – ` + `${this.minutosAHora(bloque.fin)}`;
 
@@ -283,22 +299,17 @@
             case "cerrado":
 
                 elemento.addClass("pc-closed").text("Fuera de horario");
+
                 break;
 
             case "predeterminado":
 
                 elemento.addClass("pc-default");
-                elemento.append(
 
+                elemento.append(
                     $("<div>").append(
-                        $("<strong>").text(
-                            "Playlist predeterminada"
-                        ),
-                        $("<small>").text(
-                            `${horario} · ` +
-                            this.principal.configuracion
-                                .playlist_predeterminada
-                        )
+                        $("<strong>").text("Playlist predeterminada"),
+                        $("<small>").text(`${horario} · ` + this.principal.configuracion.playlist_predeterminada)
                     )
                 );
 
@@ -310,16 +321,157 @@
 
                 elemento.addClass("pc-event");
                 elemento.attr("data-id-programacion", programacion.id_programacion);
-
                 const color = /^#[0-9A-F]{6}$/i.test(programacion.color_hex) ? programacion.color_hex : "#94a3b8";
-
                 elemento[0].style.setProperty("--pc-color", color);
-                elemento.append($("<div>").append($("<strong>").text(programacion.playlist), $("<small>").text(horario)));
+
+                elemento.append(
+
+                    $("<div>").append($("<strong>").text(programacion.playlist), $("<small>").text(horario))
+                );
+
+                // Mostrar acciones únicamente en programaciones
+                // vigentes o futuras.
+                const finProgramacion = this.convertirFecha(programacion.fecha_fin);
+
+                if (finProgramacion > new Date() && duracionMinutos >= 90) {
+
+                    elemento.append(this.crearAccionesProgramacion());
+                }
 
                 break;
         }
 
+        // ==================================================
+        // PRESENTACIÓN DE BLOQUES DE CORTA DURACIÓN
+        // ==================================================
+
+        if (duracionMinutos < 90 && bloque.tipo !== "cerrado") {
+
+            elemento.addClass("pc-compact");
+
+            if (duracionMinutos < 35) {
+                elemento.addClass("pc-compact-minimo");
+            }
+            elemento.attr({ "tabindex": "0", "aria-label": elemento.text().trim(), role: "button" });
+
+            // Mostrar información al pasar el cursor.
+            elemento.on("mouseenter focus", () => {
+
+                this.mostrarPopoverProgramacion(elemento, bloque);
+            });
+
+            // Ocultar información al retirar el cursor o el foco.
+            elemento.on("mouseleave blur", () => {
+
+                this.ocultarPopoverProgramacion();
+            });
+
+            // Permitir editar mediante clic en el bloque compacto.
+            elemento.on("click", () => {
+
+                if (this.arrastrePlaylist || this.ajusteProgramacion || this.navegando)
+                    return;
+
+                if (bloque.tipo === "programado") {
+
+                    const finProgramacion = this.convertirFecha(bloque.programacion.fecha_fin);
+
+                    if (finProgramacion > new Date()) {
+
+                        this.ocultarPopoverProgramacion();
+                        this.principal.editor.abrirEditarProgramacion(bloque.programacion.id_programacion, elemento[0]);
+
+                        return;
+                    }
+                }
+
+                this.mostrarPopoverProgramacion(elemento, bloque);
+            });
+
+            // Permitir interacción mediante teclado.
+            elemento.on("keydown", (event) => {
+
+                if (event.key === "Escape") {
+
+                    this.ocultarPopoverProgramacion();
+                }
+
+                if (event.key === "Enter" || event.key === " ") {
+
+                    event.preventDefault();
+                    elemento.trigger("click");
+                }
+            });
+        }
+
+        if (bloque.tipo === "programado" && this.convertirFecha(bloque.programacion.fecha_fin) > new Date()) {
+            elemento.addClass("pc-ajustable");
+            if (duracionMinutos >= 35) {
+                elemento.append($("<span>", { class: "pc-ajuste-borde pc-ajuste-inicio", "data-ajuste": "inicio", title: "Cambiar inicio" }));
+                elemento.append($("<span>", { class: "pc-ajuste-borde pc-ajuste-fin", "data-ajuste": "fin", title: "Cambiar fin" }));
+            }
+        }
+
         return elemento;
+    }
+
+    /**
+    * Muestra la información de un bloque compacto.
+    *
+    * @param {jQuery} elemento Bloque del calendario.
+    * @param {Object} bloque Información del intervalo.
+    */
+    mostrarPopoverProgramacion(elemento, bloque) {
+
+        if (this.arrastrePlaylist || this.navegando || this.principal.editor.guardando || $("#modalProgramacion").hasClass("show"))
+            return;
+
+        this.ocultarPopoverProgramacion();
+
+        const esPredeterminada = bloque.tipo === "predeterminado";
+
+        const nombre = esPredeterminada ? this.principal.configuracion.playlist_predeterminada : bloque.programacion.playlist;
+        const inicio = this.minutosAHora(bloque.inicio);
+        const fin = this.minutosAHora(bloque.fin);
+        const duracion = bloque.fin - bloque.inicio;
+
+        const contenido = $("<div>").append(
+
+            $("<div>", { class: "fw-semibold mb-2", text: nombre }),
+            $("<div>", { class: "small text-secondary", text: `Horario: ${inicio} – ${fin}` }),
+            $("<div>", { class: "small text-secondary", text: `Duración: ${duracion} minutos` })
+        );
+
+        if (esPredeterminada) {
+
+            contenido.append($("<div>", { class: "small text-warning mt-2", text: "Playlist predeterminada" }));
+        }
+
+        this.popoverProgramacion = new bootstrap.Popover(
+            elemento[0],
+            {
+                container: "body",
+                placement: "auto",
+                trigger: "manual",
+                html: true,
+                animation: false,
+                content: contenido[0]
+            }
+        );
+
+        this.popoverProgramacion.show();
+    }
+
+    /**
+     * Elimina el Popover activo y libera sus recursos.
+     */
+    ocultarPopoverProgramacion() {
+
+        if (this.popoverProgramacion) {
+
+            this.popoverProgramacion.dispose();
+            this.popoverProgramacion = null;
+        }
     }
 
     // ======================================================
@@ -497,8 +649,8 @@
 
         if (!indicador.length) {
 
-            indicador = $("<div>", { id: "indicadorHoraActual", class: "pc-current-time"});
-            indicador.append( $("<span>", { class: "pc-current-time-label" }));
+            indicador = $("<div>", { id: "indicadorHoraActual", class: "pc-current-time" });
+            indicador.append($("<span>", { class: "pc-current-time-label" }));
             contenedor.append(indicador);
         }
 
@@ -511,6 +663,8 @@
     * cuando deja de ser necesario.
     */
     detenerIndicadorHoraActual() {
+
+        this.ocultarPopoverProgramacion();
 
         if (this.temporizadorHoraActual !== null) {
 
@@ -532,93 +686,15 @@
     inicializarEventosNavegacion() {
 
         $("#btnPeriodoAnterior").off("click.calendario").on("click.calendario", async () => {
-                await this.navegarPeriodo(-1);
+            await this.navegarPeriodo(-1);
         });
 
         $("#btnPeriodoSiguiente").off("click.calendario").on("click.calendario", async () => {
-                await this.navegarPeriodo(1);
+            await this.navegarPeriodo(1);
         });
 
         $("#btnCalendarioHoy").off("click.calendario").on("click.calendario", async () => {
-                await this.irAlDiaActual();
-        });
-    }
-
-    /**
-    * Desplaza la fecha seleccionada al período anterior
-    * o siguiente, según la vista actual.
-    *
-    * @param {number} direccion -1 anterior, 1 siguiente.
-    */
-    async navegarPeriodo(direccion) {
-
-        if (this.navegando ||
-            ![-1, 1].includes(direccion)) {
-
-            return;
-        }
-
-        const fecha = this.principal.fechaSeleccionada;
-        let nuevaFecha;
-
-        switch (this.principal.vistaActual) {
-
-            case "dia":
-
-                nuevaFecha = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate() + direccion);
-                break;
-
-            case "mes":
-
-                nuevaFecha = new Date(fecha.getFullYear(), fecha.getMonth() + direccion, 1);
-                break;
-
-            case "anio":
-
-                nuevaFecha = new Date(fecha.getFullYear() + direccion, 0, 1);
-                break;
-
-            default:
-
-                return;
-        }
-
-        await this.cambiarPeriodo(nuevaFecha);
-    }
-
-    /**
-     * Regresa al período correspondiente a la fecha actual.
-     */
-    async irAlDiaActual() {
-
-        if (this.navegando || this.esPeriodoActual()) {
-
-            return;
-        }
-
-        await this.cambiarPeriodo(new Date());
-    }
-
-    // ======================================================
-    // NAVEGACIÓN DEL CALENDARIO
-    // ======================================================
-
-    /**
-    * Registra los eventos de navegación del calendario,
-    * evitando duplicar manejadores.
-    */
-    inicializarEventosNavegacion() {
-
-        $("#btnPeriodoAnterior").off("click.calendario").on("click.calendario", async () => {
-                await this.navegarPeriodo(-1);
-        });
-
-        $("#btnPeriodoSiguiente").off("click.calendario").on("click.calendario", async () => {
-                await this.navegarPeriodo(1);
-        });
-
-        $("#btnCalendarioHoy").off("click.calendario").on("click.calendario", async () => {
-                await this.irAlDiaActual();
+            await this.irAlDiaActual();
         });
     }
 
@@ -686,7 +762,7 @@
     */
     async cambiarPeriodo(nuevaFecha, nuevaVista = this.principal.vistaActual) {
 
-        if (this.navegando)
+        if (this.navegando || this.ajusteProgramacion || this.principal.editor.guardando)
             return;
 
         if (!(nuevaFecha instanceof Date) || Number.isNaN(nuevaFecha.getTime())) {
@@ -782,16 +858,6 @@
         }
     }
 
-    /**
-    * Actualiza el estado de los controles de navegación
-    * según el período seleccionado y las consultas en curso.
-    */
-    actualizarControlesNavegacion() {
-
-        $("#btnPeriodoAnterior, #btnPeriodoSiguiente").prop("disabled", this.navegando);
-
-        $("#btnCalendarioHoy").prop("disabled", this.navegando || this.esPeriodoActual());
-    }
 
     /**
     * Determina si el período seleccionado corresponde
@@ -908,7 +974,7 @@
         // Encabezados de los días de la semana.
         diasSemana.forEach(dia => {
 
-            fragmento.appendChild( $("<div>", { class: "pc-weekday", text: dia })[0]);
+            fragmento.appendChild($("<div>", { class: "pc-weekday", text: dia })[0]);
         });
 
         // Espacios anteriores al primer día del mes.
@@ -970,7 +1036,7 @@
         if (cantidad > 0) {
 
             const etiqueta = cantidad === 1 ? "programación" : "programaciones";
-            const indicador = $("<small>", { class: "pc-month-event", title: `${cantidad} ${etiqueta}`, "aria-label": `${cantidad} ${etiqueta}`});
+            const indicador = $("<small>", { class: "pc-month-event", title: `${cantidad} ${etiqueta}`, "aria-label": `${cantidad} ${etiqueta}` });
 
             indicador.text(cantidad);
 
@@ -1037,13 +1103,15 @@
         await this.cambiarPeriodo(nuevaFecha, "dia");
     }
 
+    /**
+    * Actualiza el estado de los controles de navegación
+    * según el período seleccionado y las consultas en curso.
+    */
     actualizarControlesNavegacion() {
 
         $("#btnPeriodoAnterior, #btnPeriodoSiguiente").prop("disabled", this.navegando);
         $("#btnCalendarioHoy").prop("disabled", this.navegando || this.esPeriodoActual());
-        $("#tabCalendarioDia, #tabCalendarioMes").prop("disabled", this.navegando);
-        // Pendiente de implementar la vista anual.
-        $("#tabCalendarioAnio").prop("disabled", true);
+        $("#tabCalendarioDia, #tabCalendarioMes, #tabCalendarioAnio").prop("disabled", this.navegando);
     }
 
     // ======================================================
@@ -1098,7 +1166,7 @@
         const tarjeta = $("<section>", { class: "pc-mini-month", "data-fecha-mes": claveMes, role: "button", tabindex: 0, title: `Consultar ${tituloMes} de ${anio}`, "aria-label": `Consultar ${tituloMes} de ${anio}` });
         const encabezado = $("<h6>").text(tituloMes);
         const calendario = $("<div>", { class: "pc-month pc-mini" });
-        const diasSemana = [ "L", "M", "M", "J", "V", "S", "D" ];
+        const diasSemana = ["L", "M", "M", "J", "V", "S", "D"];
 
         // Encabezados de los días de la semana.
         diasSemana.forEach(dia => {
@@ -1185,7 +1253,7 @@
     */
     inicializarEventosCalendarioAnual() {
 
-        $("#calendarioAnual").off("click.calendario keydown.calendario").on("click.calendario keydown.calendario",".pc-mini-month[data-fecha-mes]", async (event) => {
+        $("#calendarioAnual").off("click.calendario keydown.calendario").on("click.calendario keydown.calendario", ".pc-mini-month[data-fecha-mes]", async (event) => {
 
             if (event.type === "keydown") {
 
@@ -1225,13 +1293,559 @@
     }
 
     /**
-    * Actualiza el estado de los controles de navegación
-    * según el período seleccionado y las consultas en curso.
+    * Construye los botones de acción de una programación.
+    *
+    * @returns {jQuery} Contenedor de acciones.
     */
-    actualizarControlesNavegacion() {
+    crearAccionesProgramacion() {
 
-        $("#btnPeriodoAnterior, #btnPeriodoSiguiente").prop("disabled", this.navegando);
-        $("#btnCalendarioHoy").prop("disabled", this.navegando || this.esPeriodoActual());
-        $("#tabCalendarioDia, #tabCalendarioMes, #tabCalendarioAnio").prop("disabled", this.navegando);
+        const acciones = $("<div>", { class: "d-flex align-items-center gap-1 flex-shrink-0" });
+
+        const btnEditar = $("<button>", { type: "button", class: "pc-icon", "data-accion": "editar", "aria-label": "Editar programación", title: "Editar programación" }).append(
+            $("<i>", { class: "fa-solid fa-pen-to-square" })
+        );
+
+        const btnEliminar = $("<button>", { type: "button", class: "pc-icon pc-danger", "data-accion": "eliminar", "aria-label": "Eliminar programación", title: "Eliminar programación" }).append(
+            $("<i>", { class: "fa-solid fa-trash" })
+        );
+
+        acciones.append(btnEditar, btnEliminar);
+
+        return acciones;
     }
+
+    // ======================================================
+    // ARRASTRE DE PLAYLISTS - DRAG & DROP
+    // ======================================================
+
+    /**
+    * Registra los eventos de arrastre de playlists
+    * y recepción en el calendario diario.
+    */
+    inicializarEventosArrastre() {
+
+        const playlists = $("#playlistsProgramacion");
+        const calendario = $("#bloquesCalendarioDiario");
+
+        playlists.off("dragstart.arrastre", ".pc-playlist").on("dragstart.arrastre", ".pc-playlist", (event) => { this.iniciarArrastrePlaylist(event); });
+        playlists.off("dragend.arrastre", ".pc-playlist").on("dragend.arrastre", ".pc-playlist", () => { this.finalizarArrastrePlaylist(); });
+        calendario.off("dragover.arrastre").on("dragover.arrastre", (event) => { this.procesarArrastreCalendario(event); });
+        calendario.off("dragleave.arrastre").on("dragleave.arrastre", (event) => {
+
+            const destino = event.relatedTarget;
+
+            if (!destino || !event.currentTarget.contains(destino)) {
+
+                this.detenerAutoScrollArrastre();
+                this.ocultarIndicadorArrastre();
+            }
+        });
+        calendario.off("drop.arrastre").on("drop.arrastre", (event) => {
+
+            this.recibirPlaylistCalendario(event);
+        });
+    }
+
+    /**
+    * Inicializa el arrastre de una playlist disponible.
+    *
+    * @param {Object} event Evento de arrastre.
+    */
+    iniciarArrastrePlaylist(event) {
+
+        this.ocultarPopoverProgramacion();
+
+        this.finalizarArrastrePlaylist();
+
+        if (this.navegando || this.principal.editor.guardando || this.principal.vistaActual !== "dia") {
+
+            event.preventDefault();
+            return;
+        }
+
+        const fechaSeleccionada = this.principal.formatearFecha(this.principal.fechaSeleccionada);
+        const hoy = this.principal.formatearFecha(new Date());
+
+        if (fechaSeleccionada < hoy) {
+
+            event.preventDefault();
+            Alerts.warning("No se pueden registrar programaciones en fechas pasadas.");
+            return;
+        }
+
+        const elemento = event.currentTarget;
+        const idPlaylist = Number($(elemento).attr("data-id-playlist"));
+        const playlist = this.principal.playlists.find(item => Number(item.id_playlist) === idPlaylist);
+
+        if (!playlist || !(Number(playlist.cantidad_videos) > 0)) {
+
+            event.preventDefault();
+            return;
+        }
+
+        const transferencia = event.originalEvent.dataTransfer;
+
+        if (!transferencia) {
+
+            event.preventDefault();
+            return;
+        }
+
+        this.arrastrePlaylist = {
+            idPlaylist: idPlaylist,
+            elemento: elemento
+        };
+
+        transferencia.effectAllowed = "copy";
+
+        transferencia.setData(
+            "text/plain",
+            String(idPlaylist)
+        );
+
+        $(elemento).addClass("pc-playlist-arrastrando");
+    }
+
+    /**
+    * Calcula la hora correspondiente a la posición
+    * vertical del cursor dentro del calendario.
+    *
+    * @param {number} posicionY Posición vertical del cursor.
+    * @returns {number|null} Minutos ajustados a intervalos de 15 minutos.
+    */
+    obtenerMinutosArrastre(posicionY) {
+
+        const pista = document.getElementById("bloquesCalendarioDiario");
+
+        if (!pista || pista.clientHeight <= 0)
+            return null;
+
+        const rectangulo = pista.getBoundingClientRect();
+
+        const posicionRelativa = posicionY - rectangulo.top - pista.clientTop;
+
+        if (posicionRelativa < 0 || posicionRelativa >= pista.clientHeight) {
+
+            return null;
+        }
+
+        const minutos = (posicionRelativa / pista.clientHeight) * 1440;
+
+        return Math.floor(minutos / 15) * 15;
+    }
+
+    /**
+    * Valida la disponibilidad del intervalo inicial
+    * de 15 minutos seleccionado mediante arrastre.
+    *
+    * @param {number} minutos Minutos desde medianoche.
+    * @returns {boolean} Disponibilidad del destino.
+    */
+    validarDestinoArrastre(minutos) {
+
+        if (!Number.isInteger(minutos) || minutos < 0 || minutos >= 1440 || this.navegando || this.principal.editor.guardando || this.principal.vistaActual !== "dia" || !this.principal.configuracion) {
+
+            return false;
+        }
+
+        const fecha = this.principal.fechaSeleccionada;
+
+        const inicio = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate(), 0, minutos, 0);
+        const fin = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate(), 0, minutos + 15, 0);
+        const hoy = this.principal.formatearFecha(new Date());
+
+        if (this.principal.formatearFecha(inicio) < hoy ||
+            fin <= new Date()) {
+
+            return false;
+        }
+
+        const intervalo = { inicio, fin };
+
+        // Reutilizar la validación del horario operativo.
+        if (!this.principal.editor.validarHorarioOperativo(intervalo)) {
+
+            return false;
+        }
+
+        // Verificar que no existan programaciones en el destino.
+        const existeConflicto = this.principal.programaciones.some(
+            programacion => {
+
+                const inicioProgramacion = this.convertirFecha(programacion.fecha_inicio);
+                const finProgramacion = this.convertirFecha(programacion.fecha_fin);
+
+                return inicio < finProgramacion &&
+                    fin > inicioProgramacion;
+            }
+        );
+
+        return !existeConflicto;
+    }
+
+    /**
+    * Procesa el movimiento de una playlist sobre el calendario
+    * y activa el desplazamiento automático cuando corresponde.
+    *
+    * @param {Object} event Evento de arrastre.
+    */
+    procesarArrastreCalendario(event) {
+
+        if (!this.arrastrePlaylist)
+            return;
+
+        event.preventDefault();
+
+        this.posicionCursorArrastre = event.originalEvent.clientY;
+        const minutos = this.obtenerMinutosArrastre(this.posicionCursorArrastre);
+        const transferencia = event.originalEvent.dataTransfer;
+        const permitido = minutos !== null && this.validarDestinoArrastre(minutos);
+        transferencia.dropEffect = permitido ? "copy" : "none";
+
+        if (minutos !== null) {
+
+            this.mostrarIndicadorArrastre(minutos, permitido);
+
+        } else {
+
+            this.ocultarIndicadorArrastre();
+        }
+
+        this.iniciarAutoScrollArrastre();
+    }
+
+    /**
+     * Muestra el indicador del horario seleccionado.
+     *
+     * @param {number} minutos Hora de destino en minutos.
+     * @param {boolean} permitido Disponibilidad del destino.
+     */
+    mostrarIndicadorArrastre(minutos, permitido) {
+
+        let indicador = $("#indicadorArrastrePlaylist");
+
+        if (!indicador.length) {
+
+            indicador = $("<div>", { id: "indicadorArrastrePlaylist", class: "pc-drop-indicator" });
+            indicador.append($("<span>", { class: "pc-drop-label" }));
+
+            $("#bloquesCalendarioDiario").append(indicador);
+        }
+
+        indicador[0].style.setProperty("--pc-drop-start", minutos / 60);
+        indicador.toggleClass("pc-drop-invalid", !permitido);
+        indicador.find(".pc-drop-label").text(permitido ? `${this.minutosAHora(minutos)} · Programar aquí` : `${this.minutosAHora(minutos)} · No disponible`);
+    }
+
+    /**
+     * Elimina el indicador visual del calendario.
+     */
+    ocultarIndicadorArrastre() {
+
+        $("#indicadorArrastrePlaylist").remove();
+    }
+
+    /**
+    * Recibe la playlist y abre el editor con la fecha
+    * y hora inicial seleccionadas.
+    *
+    * @param {Object} event Evento de recepción.
+    */
+    recibirPlaylistCalendario(event) {
+
+        if (!this.arrastrePlaylist)
+            return;
+
+        event.preventDefault();
+        const arrastre = this.arrastrePlaylist;
+        const minutos = this.obtenerMinutosArrastre(event.originalEvent.clientY);
+        const permitido = minutos !== null && this.validarDestinoArrastre(minutos);
+        this.finalizarArrastrePlaylist();
+
+        if (!permitido)
+            return;
+
+        this.principal.editor.abrirNuevaProgramacion(arrastre.idPlaylist, arrastre.elemento, this.minutosAHora(minutos));
+    }
+
+    /**
+    * Finaliza el arrastre y libera los recursos,
+    * referencias e indicadores temporales.
+    */
+    finalizarArrastrePlaylist() {
+
+        this.detenerAutoScrollArrastre();
+
+        if (this.arrastrePlaylist?.elemento) {
+
+            $(this.arrastrePlaylist.elemento).removeClass("pc-playlist-arrastrando");
+        }
+
+        this.arrastrePlaylist = null;
+        this.ocultarIndicadorArrastre();
+    }
+
+    /**
+    * Inicia un único ciclo de desplazamiento automático
+    * durante el arrastre de una playlist.
+    */
+    iniciarAutoScrollArrastre() {
+
+        if (this.frameAutoScroll !== null || !this.arrastrePlaylist) {
+
+            return;
+        }
+
+        this.frameAutoScroll = requestAnimationFrame(() => {
+
+            this.ejecutarAutoScrollArrastre();
+        });
+    }
+
+    /**
+ * Gestiona el desplazamiento automático del calendario
+ * y de la página principal durante el arrastre.
+ */
+    ejecutarAutoScrollArrastre() {
+
+        this.frameAutoScroll = null;
+
+        if (!this.arrastrePlaylist || this.posicionCursorArrastre === null || this.navegando || this.principal.vistaActual !== "dia") {
+
+            return;
+        }
+
+        const calendario = document.getElementById("calendarioDiario");
+        const principal = this.obtenerContenedorScrollPrincipal();
+
+        if (!calendario || !principal)
+            return;
+
+        const cursorY = this.posicionCursorArrastre;
+        const rectangulo = calendario.getBoundingClientRect();
+        const encabezado = document.querySelector(".header-desktop");
+        const superiorPantalla = encabezado ? Math.max(0, encabezado.getBoundingClientRect().bottom) : 0;
+        const inferiorPantalla = window.innerHeight;
+        let huboDesplazamiento = false;
+
+        // Desplazamiento interno del calendario.
+        const velocidadCalendario = this.calcularVelocidadAutoScroll(cursorY, Math.max(rectangulo.top, superiorPantalla), Math.min(rectangulo.bottom, inferiorPantalla));
+
+        if (velocidadCalendario !== 0) {
+
+            const anterior = calendario.scrollTop;
+            calendario.scrollTop += velocidadCalendario;
+            huboDesplazamiento = calendario.scrollTop !== anterior;
+        }
+
+        // Desplazamiento de la página principal.
+        const esDocumento = principal === document.scrollingElement;
+        const rectanguloPrincipal = principal.getBoundingClientRect();
+
+        const velocidadPrincipal = this.calcularVelocidadAutoScroll(cursorY, esDocumento ? superiorPantalla : Math.max(rectanguloPrincipal.top, superiorPantalla), esDocumento ? inferiorPantalla : Math.min(rectanguloPrincipal.bottom, inferiorPantalla));
+
+        if (velocidadPrincipal !== 0) {
+
+            const anterior = principal.scrollTop;
+            principal.scrollTop += velocidadPrincipal;
+
+            if (principal.scrollTop !== anterior) {
+
+                huboDesplazamiento = true;
+            }
+        }
+
+        if (!huboDesplazamiento)
+            return;
+
+        const minutos = this.obtenerMinutosArrastre(cursorY);
+
+        if (minutos !== null) {
+
+            this.mostrarIndicadorArrastre(minutos, this.validarDestinoArrastre(minutos));
+
+        } else {
+
+            this.ocultarIndicadorArrastre();
+        }
+
+        this.iniciarAutoScrollArrastre();
+    }
+
+    /**
+     * Identifica el contenedor desplazable de la página.
+     *
+     * @returns {HTMLElement} Contenedor principal.
+     */
+    obtenerContenedorScrollPrincipal() {
+
+        const calendario = document.getElementById("calendarioDiario");
+        let elemento = calendario?.parentElement;
+
+        while (elemento && elemento !== document.body && elemento !== document.documentElement) {
+
+            const estilo = window.getComputedStyle(elemento);
+
+            if (/auto|scroll/.test(estilo.overflowY) && elemento.scrollHeight > elemento.clientHeight) {
+
+                return elemento;
+            }
+
+            elemento = elemento.parentElement;
+        }
+
+        return document.scrollingElement;
+    }
+
+    /**
+     * Calcula la velocidad de desplazamiento.
+     *
+     * @param {number} cursorY Posición del cursor.
+     * @param {number} superior Límite superior.
+     * @param {number} inferior Límite inferior.
+     * @returns {number} Desplazamiento en píxeles.
+     */
+    calcularVelocidadAutoScroll(cursorY, superior, inferior) {
+
+        const zona = 60;
+        const velocidadMaxima = 8;
+
+        if (cursorY < superior || cursorY > inferior)
+            return 0;
+
+        if (cursorY < superior + zona) {
+
+            return -Math.ceil(velocidadMaxima * (superior + zona - cursorY) / zona);
+        }
+
+        if (cursorY > inferior - zona) {
+
+            return Math.ceil(velocidadMaxima * (cursorY - inferior + zona) / zona);
+        }
+
+        return 0;
+    }
+
+    /**
+    * Cancela el desplazamiento automático y libera
+    * las referencias temporales del cursor.
+    */
+    detenerAutoScrollArrastre() {
+
+        if (this.frameAutoScroll !== null) {
+
+            cancelAnimationFrame(this.frameAutoScroll);
+            this.frameAutoScroll = null;
+        }
+
+        this.posicionCursorArrastre = null;
+    }
+
+
+    // ======================================================
+    // MOVIMIENTO Y REDIMENSIONAMIENTO DE PROGRAMACIONES
+    // ======================================================
+
+    /** Registra los eventos de ajuste sin modificar el arrastre de playlists. */
+    inicializarEventosAjuste() {
+        const pista = document.getElementById("bloquesCalendarioDiario");
+        $(pista).off("pointerdown.ajuste").on("pointerdown.ajuste", ".pc-ajustable", event => {
+            this.iniciarAjusteProgramacion(event.originalEvent, event.currentTarget);
+        });
+    }
+
+    /** Captura la posición original y prepara una previsualización temporal. */
+    iniciarAjusteProgramacion(event, elemento) {
+        if (event.button !== 0 || event.pointerType === "touch" || this.navegando ||
+            this.arrastrePlaylist || this.ajusteProgramacion || this.principal.editor.guardando ||
+            $(event.target).closest("button").length || $("#modalProgramacion").hasClass("show")) return;
+
+        const programacion = this.principal.programaciones.find(p =>
+            String(p.id_programacion) === elemento.dataset.idProgramacion);
+        if (!programacion || this.convertirFecha(programacion.fecha_fin) <= new Date()) return;
+
+        const pista = document.getElementById("bloquesCalendarioDiario");
+        const fecha = this.principal.fechaSeleccionada;
+        const dia = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
+        const inicio = this.convertirFecha(programacion.fecha_inicio);
+        const fin = this.convertirFecha(programacion.fecha_fin);
+        const siguiente = new Date(dia); siguiente.setDate(siguiente.getDate() + 1);
+        // Los intervalos que abarcan dos vistas diarias se editan desde el modal.
+        if (inicio < dia || fin > siguiente) return;
+
+        const estado = {
+            programacion, elemento, pista, dia, inicio, fin,
+            modo: event.target.dataset.ajuste || "mover",
+            cursorInicial: event.clientY - pista.getBoundingClientRect().top,
+            pointerId: event.pointerId, activo: false, intervalo: null
+        };
+        this.ajusteProgramacion = estado;
+        const mover = e => { if (e.pointerId === estado.pointerId) this.previsualizarAjuste(e); };
+        const terminar = e => { if (e.pointerId === estado.pointerId) this.finalizarAjuste(e.type === "pointerup", e); };
+        const cancelar = () => this.finalizarAjuste(false);
+        const teclado = e => { if (e.key === "Escape") cancelar(); };
+        estado.limpiar = () => {
+            window.removeEventListener("pointermove", mover);
+            window.removeEventListener("pointerup", terminar);
+            window.removeEventListener("pointercancel", terminar);
+            window.removeEventListener("blur", cancelar);
+            window.removeEventListener("keydown", teclado);
+        };
+        window.addEventListener("pointermove", mover);
+        window.addEventListener("pointerup", terminar);
+        window.addEventListener("pointercancel", terminar);
+        window.addEventListener("blur", cancelar);
+        window.addEventListener("keydown", teclado);
+    }
+
+    /** Calcula el intervalo candidato sin modificar los datos originales. */
+    previsualizarAjuste(event) {
+        const a = this.ajusteProgramacion;
+        if (!a) return;
+        const desplazamiento = event.clientY - a.pista.getBoundingClientRect().top - a.cursorInicial;
+        if (!a.activo && Math.abs(desplazamiento) < 4) return;
+        if (!a.activo) {
+            a.activo = true;
+            this.ocultarPopoverProgramacion();
+            a.elemento.classList.add("pc-ajustando");
+            a.indicador = $("<div>", { class: "pc-ajuste-preview" }).appendTo(a.pista);
+        }
+        event.preventDefault();
+        const delta = Math.round(desplazamiento / a.pista.clientHeight * 1440 / 15) * 15;
+        const inicio = new Date(a.inicio);
+        const fin = new Date(a.fin);
+        if (a.modo !== "fin") inicio.setMinutes(inicio.getMinutes() + delta);
+        if (a.modo !== "inicio") fin.setMinutes(fin.getMinutes() + delta);
+        const intervalo = { inicio, fin };
+        const siguiente = new Date(a.dia); siguiente.setDate(siguiente.getDate() + 1);
+        const error = inicio < a.dia || fin > siguiente ? "Fuera del día visible" :
+            this.principal.editor.validarAjusteDirecto(a.programacion, intervalo);
+        a.intervalo = intervalo;
+        a.error = error;
+        const desde = Math.max(0, Math.min(1440, (inicio - a.dia) / 60000));
+        const hasta = Math.max(desde, Math.min(1440, (fin - a.dia) / 60000));
+        a.indicador.css({ top: `${desde / 1440 * 100}%`, height: `${(hasta - desde) / 1440 * 100}%` })
+            .toggleClass("pc-ajuste-invalido", !!error)
+            .text(error || `${this.minutosAHora(desde)} – ${this.minutosAHora(hasta)}`);
+    }
+
+    /** Libera los eventos y guarda únicamente un cambio válido al soltar. */
+    finalizarAjuste(guardar, event = null) {
+        const a = this.ajusteProgramacion;
+        if (!a) return;
+        if (guardar && a.activo && event) this.previsualizarAjuste(event);
+        a.limpiar();
+        this.ajusteProgramacion = null;
+        a.elemento.classList.remove("pc-ajustando");
+        a.indicador?.remove();
+        if (!a.activo) return;
+        // Evitar que el clic posterior al arrastre abra el editor compacto.
+        const bloquear = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+        a.elemento.addEventListener("click", bloquear, { capture: true, once: true });
+        setTimeout(() => a.elemento.removeEventListener("click", bloquear, true), 0);
+        if (!guardar || a.error || !a.intervalo) return;
+        if (+a.intervalo.inicio === +a.inicio && +a.intervalo.fin === +a.fin) return;
+        void this.principal.editor.guardarAjusteDirecto(a.programacion, a.intervalo);
+    }
+
 }

@@ -2270,24 +2270,34 @@ namespace DigitalSignagePWeb.Controllers
         #region Metodos de Programación de contenidos Multimedia
 
         /// <summary>
-        /// Obtiene la configuración general del calendario,
-        /// incluyendo el horario operativo y la playlist predeterminada.
+        /// Obtiene la configuración de un calendario específico
+        /// o del Calendario General cuando no se proporciona un identificador.
+        /// Permite identificar una instalación sin configuración inicial.
         /// </summary>
-        /// <param name="id_calendario">Identificador del calendario.</param>
-        /// <returns>Configuración del calendario en formato JSON.</returns>
+        /// <param name="id_calendario">
+        /// Identificador opcional del calendario.
+        /// </param>
+        /// <returns>
+        /// Configuración del calendario y estado de configuración inicial.
+        /// </returns>
         [HttpGet]
         [Authorize]
-        public JsonResult ObtenerConfiguracionCalendario(int id_calendario)
+        public JsonResult ObtenerConfiguracionCalendario(int? id_calendario = null)
         {
             try
             {
-                if (!ModelState.IsValid || id_calendario <= 0)
+                // Validar el identificador cuando se proporciona.
+                if (!ModelState.IsValid ||
+                    (id_calendario.HasValue && id_calendario.Value <= 0))
+                {
                     throw new ArgumentException(
                         "El identificador del calendario no es válido.");
+                }
 
+                // Preparar los parámetros del procedimiento almacenado.
                 var parametros = new Dictionary<string, string>
                 {
-                    { "id_calendario", id_calendario.ToString() }
+                    { "id_calendario", id_calendario?.ToString() }
                 };
 
                 string resultado = AccesoDatos.ExecuteProcedure(
@@ -2295,22 +2305,51 @@ namespace DigitalSignagePWeb.Controllers
                     parametros
                 );
 
+                // Validar la respuesta de SQL Server.
                 if (string.IsNullOrWhiteSpace(resultado))
+                {
                     throw new InvalidOperationException(
                         "SQL Server no devolvió la configuración del calendario.");
+                }
 
                 if (resultado.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                {
                     throw new InvalidOperationException(resultado);
+                }
 
-                var registros = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultado);
+                var registros = JsonConvert.DeserializeObject
+                    <List<Dictionary<string, object>>>(resultado);
 
-                if (registros == null || registros.Count != 1)
+                // Validar la integridad del resultado.
+                if (registros == null || registros.Count > 1)
+                {
                     throw new InvalidOperationException(
                         "No se obtuvo una configuración válida del calendario.");
+                }
 
+                // Identificar una instalación sin calendario configurado.
+                if (registros.Count == 0)
+                {
+                    if (id_calendario.HasValue)
+                    {
+                        throw new InvalidOperationException(
+                            "El calendario solicitado no existe.");
+                    }
+
+                    return Json(new
+                    {
+                        Status = "OK",
+                        Configurado = false,
+                        Data = (object)null
+
+                    }, JsonRequestBehavior.AllowGet);
+                }
+
+                // Devolver la configuración existente.
                 return Json(new
                 {
                     Status = "OK",
+                    Configurado = true,
                     Data = registros[0]
 
                 }, JsonRequestBehavior.AllowGet);

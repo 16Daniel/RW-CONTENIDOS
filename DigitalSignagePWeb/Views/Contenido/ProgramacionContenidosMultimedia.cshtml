@@ -123,7 +123,7 @@
                             </div>
                         </div>
                         <div class="mt-3 text-end">
-                            <button type="button" class="m-btn m-btn--primary" id="btnNuevaProgramacion" data-bs-toggle="modal" data-bs-target="#modalProgramacion">
+                            <button type="button" class="m-btn m-btn--primary" id="btnNuevaProgramacion">
                                 <i class="fa-solid fa-plus"></i>
                                 Nueva programación
                             </button>
@@ -195,6 +195,31 @@
 
                         </div>
 
+                        <!-- Alerta de validación del horario operativo -->
+                        <div id="alertaHorarioConfiguracion"
+                             class="alert alert-danger d-none mt-3 mb-0 py-2 px-3"
+                             role="alert">
+
+                            <div class="d-flex align-items-start gap-2">
+
+                                <i class="fa-solid fa-circle-exclamation mt-1"></i>
+
+                                <div class="flex-grow-1">
+
+                                    <strong id="tituloAlertaHorarioConfiguracion"
+                                            class="d-block small">
+                                    </strong>
+
+                                    <div id="mensajeAlertaHorarioConfiguracion"
+                                         class="small">
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
                         <!-- Duración del horario operativo -->
                         <div class="d-flex align-items-center justify-content-between border-top mt-3 pt-3">
                             <p class="pc-texto-informativo text-muted">
@@ -257,7 +282,7 @@
                 <button type="button" class="m-btn m-btn--ghost" data-bs-dismiss="modal">
                     Cancelar
                 </button>
-                <button type="button" class="m-btn m-btn--primary" id="btnGuardarConfiguracionCalendario" disabled>
+                <button type="button" class="btn btn-warning pc-btn" id="btnGuardarConfiguracionCalendario" disabled>
                     <i class="fa-solid fa-floppy-disk me-2"></i>
                     Guardar configuración
                 </button>
@@ -275,7 +300,7 @@
             <div class="modal-header">
                 <h5 class="modal-title" id="modalProgramacionTitulo">
                     <i class="fa-solid fa-calendar-plus text-warning me-2"></i>
-                    Programar playlist
+                    <span id="textoTituloProgramacion">Programar playlist</span>
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
@@ -333,6 +358,15 @@
                                     Ingresa una hora final válida.
                                 </div>
                             </div>
+                            <div id="alertaHorarioProgramacion" class="alert alert-danger d-none mt-3 mb-0 py-2 px-3" role="alert">
+                                <div class="d-flex align-items-start gap-2">
+                                    <i class="fa-solid fa-circle-exclamation mt-1"></i>
+                                    <div class="flex-grow-1">
+                                        <strong id="tituloAlertaHorarioProgramacion" class="d-block small"></strong>
+                                        <div id="mensajeAlertaHorarioProgramacion" class="small"></div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -381,13 +415,20 @@
 
             <div class="modal-footer">
 
+                <button type="button" class="btn btn-outline-danger me-auto d-none" id="btnEliminarProgramacion">
+                    <i class="fa-solid fa-trash me-2"></i>
+                    Eliminar
+                </button>
+
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
                     Cancelar
                 </button>
+
                 <button type="button" class="btn btn-warning pc-btn" id="btnGuardarProgramacion" disabled>
                     <i class="fa-solid fa-check me-2"></i>
-                    Guardar programación
+                    <span id="textoGuardarProgramacion">Guardar programación</span>
                 </button>
+
             </div>
         </div>
     </div>
@@ -468,72 +509,96 @@
 
                         </div>
 
-                        <hr class="my-3">
+                        <!-- Alerta de validación del período de replicación -->
+                        <div id="alertaPeriodoReplicacion"
+                             class="alert alert-danger d-none mt-3 mb-0 py-2 px-3"
+                             role="alert">
+
+                            <div class="d-flex align-items-start gap-2">
+
+                                <i class="fa-solid fa-circle-exclamation mt-1"></i>
+
+                                <div class="flex-grow-1">
+
+                                    <strong class="d-block small">
+                                        Período no válido
+                                    </strong>
+
+                                    <div id="mensajeAlertaPeriodoReplicacion"
+                                         class="small">
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </div>
 
                         <!-- Días de aplicación -->
-                        <fieldset>
+                        @*@<hr class="my-3">
+        <fieldset>
 
-                            <legend class="visually-hidden">
-                                Días de aplicación
-                            </legend>
-                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-                                <span class="form-label mb-0">
-                                    Días de aplicación
-                                </span>
-                                <button type="button" class="btn btn-sm d-inline-flex align-items-center gap-2" id="btnSeleccionarDiasReplicacion">
-                                    <i class="fa-solid fa-check-double"></i>
-                                    <span>Quitar selección</span>
-                                </button>
-                            </div>
+            <legend class="visually-hidden">
+                Días de aplicación
+            </legend>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <span class="form-label mb-0">
+                    Días de aplicación
+                </span>
+                <button type="button" class="btn btn-sm d-inline-flex align-items-center gap-2" id="btnSeleccionarDiasReplicacion">
+                    <i class="fa-solid fa-check-double"></i>
+                    <span>Quitar selección</span>
+                </button>
+            </div>
 
-                            <div class="d-flex flex-column flex-sm-row flex-wrap gap-2">
-                                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarLunes" value="0" checked>
+            <div class="d-flex flex-column flex-sm-row flex-wrap gap-2">
+                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarLunes" value="0" checked>
 
-                                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarLunes">
-                                    <i class="fa-regular fa-circle"></i>
-                                    <span>Lun</span>
-                                </label>
-                                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarMartes" value="1" checked>
+                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarLunes">
+                    <i class="fa-regular fa-circle"></i>
+                    <span>Lun</span>
+                </label>
+                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarMartes" value="1" checked>
 
-                                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarMartes">
-                                    <i class="fa-regular fa-circle"></i>
-                                    <span>Mar</span>
-                                </label>
-                                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarMiercoles" value="2" checked>
+                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarMartes">
+                    <i class="fa-regular fa-circle"></i>
+                    <span>Mar</span>
+                </label>
+                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarMiercoles" value="2" checked>
 
-                                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarMiercoles">
-                                    <i class="fa-regular fa-circle"></i>
-                                    <span>Mié</span>
-                                </label>
-                                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarJueves" value="3" checked>
+                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarMiercoles">
+                    <i class="fa-regular fa-circle"></i>
+                    <span>Mié</span>
+                </label>
+                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarJueves" value="3" checked>
 
-                                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarJueves">
-                                    <i class="fa-regular fa-circle"></i>
-                                    <span>Jue</span>
-                                </label>
-                                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarViernes" value="4" checked>
+                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarJueves">
+                    <i class="fa-regular fa-circle"></i>
+                    <span>Jue</span>
+                </label>
+                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarViernes" value="4" checked>
 
-                                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarViernes">
-                                    <i class="fa-regular fa-circle"></i>
-                                    <span>Vie</span>
-                                </label>
-                                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarSabado" value="5" checked>
+                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarViernes">
+                    <i class="fa-regular fa-circle"></i>
+                    <span>Vie</span>
+                </label>
+                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarSabado" value="5" checked>
 
-                                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarSabado">
-                                    <i class="fa-regular fa-circle"></i>
-                                    <span>Sáb</span>
-                                </label>
-                                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarDomingo" value="6" checked>
+                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarSabado">
+                    <i class="fa-regular fa-circle"></i>
+                    <span>Sáb</span>
+                </label>
+                <input type="checkbox" class="btn-check" name="diasReplicacion" id="chkReplicarDomingo" value="6" checked>
 
-                                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarDomingo">
-                                    <i class="fa-regular fa-circle"></i>
-                                    <span>Dom</span>
-                                </label>
+                <label class="btn pc-dia-replicacion flex-fill" for="chkReplicarDomingo">
+                    <i class="fa-regular fa-circle"></i>
+                    <span>Dom</span>
+                </label>
 
-                            </div>
+            </div>
 
-                            <p class="pc-texto-informativo text-muted mt-3" id="contadorDiasReplicacion">—</p>
-                        </fieldset>
+            <p class="pc-texto-informativo text-muted mt-3" id="contadorDiasReplicacion">—</p>
+        </fieldset>*@
 
                     </div>
 
@@ -607,7 +672,7 @@
                 <button type="button" class="m-btn m-btn--ghost" data-bs-dismiss="modal">
                     Cancelar
                 </button>
-                <button type="button" class="m-btn m-btn--primary" id="btnValidarReplicacion" disabled>
+                <button type="button" class="btn btn-warning pc-btn" id="btnValidarReplicacion" disabled>
                     <i class="fa-solid fa-check me-2"></i>
                     Continuar
                 </button>
@@ -629,9 +694,35 @@
             <div class="modal-body">
                 <p>Revisa las fechas y los conflictos antes de confirmar.</p>
                 <div class="row g-2 mb-3">
-                    <div class="col-4"><div class="pc-summary"><small>Seleccionadas</small><strong class="d-block" id="replicacionSeleccionadas">—</strong></div></div>
-                    <div class="col-4"><div class="pc-summary"><small>A replicar</small><strong class="d-block" id="replicacionAReplicar">—</strong></div></div>
-                    <div class="col-4"><div class="pc-summary"><small>Omitidas / bloqueadas</small><strong class="d-block" id="replicacionOmitidas">—</strong></div></div>
+
+                    <div class="col-6">
+                        <div class="pc-summary h-100">
+                            <small>Seleccionadas</small>
+                            <strong class="d-block" id="replicacionSeleccionadas">—</strong>
+                        </div>
+                    </div>
+
+                    <div class="col-6">
+                        <div class="pc-summary h-100">
+                            <small>A replicar</small>
+                            <strong class="d-block text-success" id="replicacionAReplicar">—</strong>
+                        </div>
+                    </div>
+
+                    <div class="col-6">
+                        <div class="pc-summary h-100">
+                            <small>Omitidas</small>
+                            <strong class="d-block text-secondary" id="replicacionOmitidas">—</strong>
+                        </div>
+                    </div>
+
+                    <div class="col-6">
+                        <div class="pc-summary h-100">
+                            <small>Bloqueadas</small>
+                            <strong class="d-block text-danger" id="replicacionBloqueadas">—</strong>
+                        </div>
+                    </div>
+
                 </div>
                 <div id="detalleConfirmacionReplicacion" class="pc-conflicts"></div>
             </div>
@@ -645,6 +736,8 @@
 
 @section scripts {
     <script src="~/Scripts/Contenido/ProgramacionContenidos/CalendarioProgramacion.js"></script>
+    <script src="~/Scripts/Contenido/ProgramacionContenidos/ProgramacionEditor.js"></script>
+    <script src="~/Scripts/Contenido/ProgramacionContenidos/ProgramacionReplicacion.js"></script>
     <script src="~/Scripts/Contenido/ProgramacionContenidos/ProgramacionContenidosMultimedia.js"></script>
 }
 
