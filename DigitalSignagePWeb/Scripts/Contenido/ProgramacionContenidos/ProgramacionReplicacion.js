@@ -72,6 +72,7 @@
         const hoy = new Date();
         const manana = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1);
         const fechaHoy = this.principal.formatearFecha(hoy);
+
         $("#txtFechaOrigenReplicacion").val(this.principal.formatearFecha(this.principal.fechaSeleccionada));
         $("#txtFechaInicioReplicacion, #txtFechaFinReplicacion").attr("min", fechaHoy).val(this.principal.formatearFecha(manana));
         $("#rdbConservarProgramacion").prop("checked", true);
@@ -81,7 +82,9 @@
 
     /** Convierte una fecha ISO a fecha local sin desplazamiento UTC. */
     convertirFecha(valor) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(valor || "")) return null;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(valor || ""))
+            return null;
+
         const fecha = new Date(valor + "T00:00:00");
         return Number.isFinite(fecha.getTime()) && this.principal.formatearFecha(fecha) === valor ? fecha : null;
     }
@@ -215,18 +218,28 @@
     async validarReplicacion() {
         if (this.ocupado() || this.solicitudOrigen || !this.totalOrigen) return;
         const resultado = this.actualizarFormulario();
+
         if (resultado.error) return;
         this.confirmacion = null;
         this.bloquear(true);
+
         try {
-            const response = await $.ajax({ url: this.principal.contenedor.attr("ValidarReplicacion"), type: "POST", data: resultado.datos });
+            const response = await $.ajax({
+                url: this.principal.contenedor.attr("ValidarReplicacion"),
+                type: "POST",
+                data: resultado.datos
+            });
+
             this.principal.validarRespuesta(response);
             const filas = response.Data;
+
             if (!Array.isArray(filas) || !filas.length || filas.length !== resultado.total) throw new Error("La validación no devolvió todas las fechas seleccionadas.");
             const huella = filas[0].huella_replicacion;
+
             if (!/^[0-9a-f]{64}$/i.test(huella || "") || filas.some(f => f.huella_replicacion !== huella || !["DISPONIBLE", "CONFLICTO", "BLOQUEADO"].includes(f.estado))) throw new Error("La validación devuelta por SQL Server no es válida.");
             const total = this.renderizarConfirmacion(filas, resultado.datos.reemplazar_existentes);
             this.confirmacion = { datos: { ...resultado.datos, huella_replicacion: huella }, total };
+
         } catch (error) {
             Alerts.error(this.mensajeError(error));
         } finally {
@@ -240,13 +253,13 @@
     }
 
     /**
-  * Renderiza las fechas de destino y los indicadores
-  * de acuerdo con el resultado de validación de SQL Server.
-  *
-  * @param {Array} filas Fechas de destino validadas.
-  * @param {boolean} reemplazar Indica si se reemplazarán programaciones.
-  * @returns {number} Total de fechas disponibles para replicar.
-  */
+    * Renderiza las fechas de destino y los indicadores
+    * de acuerdo con el resultado de validación de SQL Server.
+    *
+    * @param {Array} filas Fechas de destino validadas.
+    * @param {boolean} reemplazar Indica si se reemplazarán programaciones.
+    * @returns {number} Total de fechas disponibles para replicar.
+    */
     renderizarConfirmacion(filas, reemplazar) {
 
         const fragmento = document.createDocumentFragment();
@@ -328,28 +341,40 @@
         const datos = { ...this.confirmacion.datos };
         let guardado = false;
         this.bloquear(true);
+
         try {
-            const response = await $.ajax({ url: this.principal.contenedor.attr("ReplicarProgramacion"), type: "POST", data: datos });
+            const response = await $.ajax({
+                url: this.principal.contenedor.attr("ReplicarProgramacion"),
+                type: "POST",
+                data: datos
+            });
+
             this.principal.validarRespuesta(response);
             guardado = true;
             const r = response.Data;
+
             await this.principal.calendario.cargarProgramaciones();
             this.principal.calendario.renderizarVistaActual();
+
             await this.principal.cargarKPICalendario();
             this.transicion = false;
             this.confirmacion = null;
             this.procesando = false;
             this.instanciaConfirmacion.hide();
             Alerts.success(`${response.Message}\nFechas replicadas: ${r.total_fechas_replicadas}\nOmitidas: ${r.total_fechas_omitidas}\nBloqueadas: ${r.total_fechas_bloqueadas}\nProgramaciones creadas: ${r.total_programaciones_creadas}\nProgramaciones eliminadas: ${r.total_programaciones_eliminadas}`, "Replicación de programaciones");
+
         } catch (error) {
             this.confirmacion = null;
             this.procesando = false;
             this.principal.procesando = false;
+
             if (guardado) this.transicion = false;
             this.instanciaConfirmacion.hide();
             Alerts.error((guardado ? "La replicación fue guardada, pero no se pudo actualizar la vista. Recarga la página.\n" : "No se confirmó la replicación. Verifica el resultado y valida nuevamente antes de reintentar.\n") + this.mensajeError(error));
+
         } finally {
             this.bloquear(false);
         }
     }
+
 }

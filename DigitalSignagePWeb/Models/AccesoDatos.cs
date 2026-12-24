@@ -186,6 +186,48 @@ namespace DigitalSignagePWeb.Models
 
         #endregion
 
+        #region Player - Sincronización de Contenidos
+
+        /// <summary>
+        /// Consulta la versión disponible de contenidos y los
+        /// parámetros de sincronización del Player autenticado.
+        /// </summary>
+        public string GCPlayerContenidoConsultarVersion { get { return "EXEC dbo.SpOpMxDS_Player_Contenido_ConsultarVersion @id_player"; } }
+
+        /// <summary>
+        /// Obtiene el manifiesto mensual de contenidos
+        /// correspondiente al Player autenticado.
+        /// </summary>
+        public string GCPlayerContenidoObtenerManifiesto { get { return "EXEC dbo.SpOpMxDS_Player_Contenido_ObtenerManifiesto @id_player, @anio, @mes"; } }
+
+        /// <summary>
+        /// Registra un intento de sincronización de contenidos.
+        /// </summary>
+        public string GCPlayerContenidoIniciarSincronizacion { get { return "EXEC dbo.SpOpMxDS_Player_Contenido_IniciarSincronizacion @id_player, @version_objetivo, @periodo_objetivo, @total_archivos, @total_bytes"; }  }
+
+        /// <summary>
+        /// Solicita una autorización temporal de descarga.
+        /// </summary>
+        public string GCPlayerContenidoSolicitarDescarga { get { return "EXEC dbo.SpOpMxDS_Player_Contenido_SolicitarDescarga @id_player, @version_objetivo, @total_archivos, @total_bytes, @id_intento_sincronizacion"; } }
+
+        /// <summary>
+        /// Renueva una autorización de descarga vigente.
+        /// </summary>
+        public string GCPlayerContenidoRenovarDescarga { get { return "EXEC dbo.SpOpMxDS_Player_Contenido_RenovarDescarga @id_player, @token_descarga"; } }
+
+        /// <summary>
+        /// Registra el progreso, validación, aplicación o error
+        /// de un intento de sincronización.
+        /// </summary>
+        public string GCPlayerContenidoReportarSincronizacion { get { return "EXEC dbo.SpOpMxDS_Player_Contenido_ReportarSincronizacion @id_player, @id_intento_sincronizacion, @version_contenido, @periodo, @evento, @archivos_descargados, @bytes_descargados, @token_descarga, @mensaje_error"; } }
+
+        /// <summary>
+        /// Valida la autorización de descarga de un archivo multimedia.
+        /// </summary>
+        public string GCPlayerContenidoAutorizarArchivo { get { return "EXEC dbo.SpOpMxDS_Player_Contenido_AutorizarArchivo @id_player, @id_intento_sincronizacion, @token_descarga, @id_archivo"; } }
+
+        #endregion
+
         #region Agent
         /// <summary>
         /// Registra un nuevo token de autenticación para un Player,
@@ -345,6 +387,7 @@ namespace DigitalSignagePWeb.Models
 
             return result;
         }
+        
         //Ejecutar query de resultado multiple en formato JSONSTRING
         public string ExecuteProcedure(string commandText, Dictionary<string, string> parameters)
         {
@@ -415,6 +458,66 @@ namespace DigitalSignagePWeb.Models
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Ejecuta un procedimiento almacenado que devuelve múltiples
+        /// conjuntos de resultados y conserva su orden original.
+        /// </summary>
+        /// <param name="commandText">Comando SQL parametrizado.</param>
+        /// <param name="parameters">Parámetros del procedimiento.</param>
+        /// <returns>
+        /// Arreglo JSON con los conjuntos de resultados.
+        /// En caso de error, devuelve el mensaje con prefijo Error:.
+        /// </returns>
+        public string ExecuteProcedureMultiple(string commandText, Dictionary<string, string> parameters)
+        {
+            try
+            {
+                using (SqlConnection myConnection = new SqlConnection(
+                    ConfigurationManager.ConnectionStrings["DefaultConnection"].ConnectionString))
+                {
+                    using (SqlCommand cmd = new SqlCommand(commandText, myConnection))
+                    {
+                        cmd.CommandType = CommandType.Text;
+                        cmd.CommandTimeout = 240;
+
+                        if (parameters != null)
+                        {
+                            foreach (var parameter in parameters)
+                            {
+                                cmd.Parameters.AddWithValue(
+                                    "@" + parameter.Key,
+                                    (object)parameter.Value ?? DBNull.Value
+                                );
+                            }
+                        }
+
+                        using (SqlDataAdapter adapter = new SqlDataAdapter(cmd))
+                        using (DataSet dataSet = new DataSet())
+                        {
+                            // Recuperar todos los conjuntos de resultados.
+                            adapter.Fill(dataSet);
+
+                            var resultados = new List<object>();
+
+                            foreach (DataTable tabla in dataSet.Tables)
+                            {
+                                resultados.Add(tabla);
+                            }
+
+                            return JsonConvert.SerializeObject(resultados);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                return "Error: " + ex.Message +
+                    (ex.InnerException != null
+                        ? " | " + ex.InnerException.ToString()
+                        : string.Empty);
+            }
         }
 
         #endregion
